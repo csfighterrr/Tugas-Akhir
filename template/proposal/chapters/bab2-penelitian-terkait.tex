@@ -1,149 +1,189 @@
 \chapter{TINJAUAN PUSTAKA}
 
-% Literature review covering theoretical foundations and practical applications
-% of scalable software architecture, distributed systems for CBT, and ISO-standardized UI/UX.
 
-\section{Komputasi Teori Respons Butir (IRT)}
+% TODO: Verifikasi isi tabel terhadap sumber asli.
+% TODO: Tambahkan 2--3 jurnal lokal (SINTA) tentang CBT atau sistem ujian daring.
 
-Teori Respons Butir (Item Response Theory, IRT) adalah kerangka psikometrik yang membangun asumsi bahwa kinerja responden
-pada suatu butir soal dipengaruhi oleh sifat-sifat laten yang dimiliki responden (kemampuan atau ability, $\theta$) 
-dan parameter-parameter butir yang spesifik \citep{Hambleton1985, Baker2004}. Model logistik parametrik seperti 
-1-PL, 2-PL, dan 3-PL telah menjadi standar dalam pengujian global maupun nasional seperti UTBK.
+%==============================================================
+\section{Penelitian Terdahulu}
+%==============================================================
 
-Secara matematis, probabilitas responden $i$ menjawab butir soal $j$ dengan benar dalam model 3-PL didefinisikan sebagai:
+Penelitian mengenai arsitektur perangkat lunak untuk sistem web berskala besar telah banyak membandingkan
+arsitektur \emph{monolithic} dengan layanan \emph{micro-service}. Villamizar dkk.~\cite{villamizar2015} membandingkan
+keduanya saat dipasang di \textit{cloud} dan menunjukkan bahwa layanan mikro dapat menjadi pilihan yang lebih efisien dari
+sisi biaya infrastruktur untuk aplikasi yang membutuhkan skalabilitas. Blinowski dkk.~\cite{blinowski2022}
+menguji performa kedua arsitektur pada beban yang berbeda-beda. Hasilnya, monolit lebih efisien pada beban
+rendah, sedangkan layanan mikro lebih unggul ketika beban meningkat. Kedua penelitian tersebut bersifat umum
+dan tidak membahas perhitungan numerik berat seperti IRT maupun pola gabungan \textit{modular monolith}
+dengan satu layanan mikro khusus.
 
-\begin{equation}
-	P_{ij}(\theta_i) = c_j + (1 - c_j) \frac{e^{a_j(\theta_i - b_j)}}{1 + e^{a_j(\theta_i - b_j)}}
-\end{equation}
+Pada sisi SaaS, Bezemer dan Zaidman~\cite{bezemer2010multitenant} membahas bahwa satu aplikasi yang melayani
+banyak pelanggan (\textit{multi-tenant}) menekan biaya operasional, tetapi menimbulkan tantangan dalam
+pemeliharaan dan penyesuaian fitur tiap pelanggan. Penelitian tersebut belum mengukur perilaku sistem saat
+banyak pengguna mengakses secara bersamaan.
 
-dimana $a_j$ adalah parameter diskriminasi, $b_j$ adalah kesulitan butir, dan $c_j$ adalah paramater tebakan 
-\citep{Birnbaum1968}. Dari perspektif Ilmu Komputer dan Rekayasa Perangkat Lunak, kalibrasi parameter IRT secara dinamis 
-untuk ribuan siswa secara konkuren adalah proses komputasional yang intensif (\textit{CPU-bound process}). 
-Estimasi parameter seperti \textit{Maximum Likelihood Estimation} (MLE) atau Pendekatan Bayesian melibatkan komputasi 
-matriks berulang dan iterasi numerik yang membebani unit pemrosesan sentral. Hal ini membatasi eksekusi algoritma ini 
-pada bahasa pemrogaman yang tidak dioptimalkan untuk komputasi saintifik. Oleh karenanya, layanan pengolahan IRT umumnya 
-diisolasi ke dalam kerangka layanan mikro (\textit{microservices}) berbasis Python (memanfaatkan optimasi 
-librari operasi pelarik tingkat level C seperti NumPy maupun SciPy) daripada dijalankan pada utas peladen 
-transaksional (*routine*) layaknya fungsi CRUD berbasis Golang.
+Terkait penanganan lonjakan beban, \emph{message queue} telah lama dikenal sebagai penyangga yang memisahkan
+penerimaan permintaan dari pemrosesannya~\cite{hohpe2003,kleppmann2017}. Dalam hal pengukuran, Dean dan
+Barroso~\cite{dean2013tail} menunjukkan bahwa respons yang lambat pada sebagian kecil permintaan dapat sangat
+memengaruhi pengalaman pengguna, sehingga latensi perlu dilihat melalui percentil dan tidak hanya rata-rata.
+Teori-teori ini umum dan belum diterapkan pada studi kasus platform CBT dengan penyerahan ujian serentak.
 
-\section{Sistem Ujian Berbasis Komputer \& Lonjakan Lalu Lintas (Burst Traffic)}
+Dari uraian tersebut, belum ditemukan penelitian yang menggabungkan arsitektur \textit{modular monolith},
+layanan mikro IRT, \textit{pipeline} antrean, dan pengujian beban pada platform ujian multi-\textit{tenant}.
+Ringkasan penelitian terdahulu disajikan pada Tabel~\ref{tab:penelitian-terdahulu}.
 
-Computer-Based Testing (CBT) menggeser ujian tradisional berbasis kertas menuju media digital. Salah satu tantangan 
-rekayasa infrastruktur yang paling mendasar dalam operasional CBT berskala besar adalah fenomena \textit{thundering herd} 
-atau lonjakan lalu lintas yang terpusat dan berdurasi pendek (\textit{burst traffic}). Dalam skenario ujian dunia nyata, 
-ratusan atau bahkan ribuan siswa pada sekolah yang sama akan mengakses sistem dan melakukan pengumpulan jawaban 
-(\textit{exam submission}) secara serentak pada hitungan detik yang sama saat bel hitung mundur waktu ujian berakhir. 
-Lonjakan konkurensi ini memicu pelipatgandaan HTTP \textit{request} secara seketika, yang pada gilirannya menyebabkan 
-interupsi peladen (\textit{downtime}), hambatan pita jaringan (\textit{network bottleneck}), dan penipisan jumlah koneksi 
-pangkalan data (\textit{database connection pool exhaustion}) pada arsitektur \textit{monolithic} tradisional. Penanganan 
-\textit{burst traffic} membutuhkan desain konkurensi tingkat lanjut menggunakan pendekatan pemrograman reaktif atau 
-arsitektur antrean asinkron agar terhindar dari pemblokiran utas eksekusi (\textit{thread blocking}) dan kondisi balapan 
-(\textit{race condition}).
-
-\section{Integritas Ujian dan Metode Anti-Kecurangan dalam CBT}
-
-Salah satu kelemahan fundamental Computer-Based Testing adalah kerentanan terhadap kecurangan akibat ketiadaan pengawas 
-fisik \citep{Wibowo2018,Sorensen2018}. Metode anti-kecurangan dalam CBT dapat diklasifikasikan menjadi empat kategori:
-
-\begin{enumerate}
-	\item \textbf{Deteksi Berbasis Perilaku (\textit{Behavior-Based}):} Mendeteksi perubahan status perangkat seperti perpindahan tab peramban, keluar dari mode layar penuh, aktivasi \textit{screen saver}, atau restart perangkat. Keunggulannya adalah non-invasif dan kompatibel lintas platform \citep{Dawson2017}.
-
-	\item \textbf{Pengawasan Berbasis Biometrik (\textit{Biometric Proctoring}):} Menggunakan webcam untuk mendeteksi gerakan mata (\textit{gaze tracking}), ekspresi wajah, dan keberadaan orang lain di ruangan. Metode ini akurat namun invasif dan membutuhkan bandwidth tinggi \citep{Chuang2020}.
-
-	\item \textbf{Deteksi Berbasis Analitik (\textit{Analytic-Based}):} Menganalisis pola jawaban untuk mendeteksi kemiripan antar peserta (\textit{answer copying}), waktu pengerjaan yang tidak wajar, atau pola jawaban yang mengindikasikan kerja sama \citep{Wollack2003}.
-
-	\item \textbf{Pengendalian Lingkungan (\textit{Environment Control}):} Membatasi akses sistem operasi melalui \textit{lockdown browser} (seperti Safe Exam Browser, Respondus) atau \textit{Android screen pinning} (LockTask mode) yang mengunci perangkat ke satu aplikasi \citep{Franchi2019}.
-\end{enumerate}
-
-Platform ujian komersial yang ada menerapkan metode-metode di atas secara terpisah dan tidak terintegrasi dengan sistem penilaian psikometrik. Tabel \ref{tab:platform-comparison} menunjukkan perbandingan fitur antar platform.
-
-\begin{table}[H]
+\begin{table}[htbp]
 	\centering
+	\caption{Ringkasan penelitian terdahulu}
+	\label{tab:penelitian-terdahulu}
 	\small
-	\caption{Perbandingan Platform Ujian Online}
-	\label{tab:platform-comparison}
-	\begin{tabular}{|l|c|c|c|c|c|}
-		\hline
-		\textbf{Fitur}            & \textbf{Anycademy} & \textbf{Moodle} & \textbf{ProctorU} & \textbf{Exam.net} & \textbf{G-Forms} \\
-		\hline
-		Penilaian IRT             & $\bullet$          & --              & --                & --                & --               \\
-		\hline
-		Anti-cheat multi-platform & $\bullet$          & $\sim$          & $\bullet$         & $\bullet$         & --               \\
-		\hline
-		Eskalasi berjenjang       & $\bullet$          & --              & --                & --                & --               \\
-		\hline
-		SAAS multi-tenant         & $\bullet$          & $\bullet$       & $\bullet$         & $\bullet$         & $\bullet$        \\
-		\hline
-		Async message queue       & $\bullet$          & --              & --                & --                & --               \\
-		\hline
-		AI PDF parsing soal       & $\bullet$          & --              & --                & --                & --               \\
-		\hline
-		Bisnis Indonesia          & $\bullet$          & $\bullet$       & --                & --                & $\bullet$        \\
-		\hline
-	\end{tabular}
+	\begin{tabularx}{\textwidth}{p{0.2\textwidth} X X}
+		\toprule
+		\textbf{Penelitian}                                                                                              & \textbf{Hasil} & \textbf{Perbedaan dengan penelitian ini} \\
+		\midrule
+		Villamizar dkk.~\cite{villamizar2015}                                                                            &
+		Membandingkan arsitektur monolit dan layanan mikro pada aplikasi web di \textit{cloud}.                          &
+		Tidak membahas komputasi IRT dan penyerahan ujian serentak.                                                                                                                  \\
+		\addlinespace
+		Blinowski dkk.~\cite{blinowski2022}                                                                              &
+		Menguji performa monolit dan layanan mikro; layanan mikro lebih baik pada beban tinggi.                          &
+		Bersifat umum, bukan untuk platform ujian daring.                                                                                                                            \\
+		\addlinespace
+		Bezemer dan Zaidman~\cite{bezemer2010multitenant}                                                                &
+		Membahas tantangan aplikasi SaaS \textit{multi-tenant}.                                                          &
+		Tidak mengukur \textit{throughput} dan latensi.                                                                                                                              \\
+		\addlinespace
+		\textbf{Penelitian ini}                                                                                          &
+		\textit{Modular monolith} (Go) dan layanan IRT (Python), antrean Redis, serta uji beban lebih dari 1000 peserta. &
+		---                                                                                                                                                                          \\
+		\bottomrule
+	\end{tabularx}
 \end{table}
 
-Keterangan: $\bullet$ = Tersedia; $\sim$ = Terbatas (plug-in); -- = Tidak tersedia.
+\section{\textit{Computer-Based Testing} (CBT)}
 
-Dalam konteks penelitian ini, Anycademy mengadopsi pendekatan \textbf{deteksi berbasis perilaku} (kategori 1) yang dikombinasikan dengan \textbf{pengendalian lingkungan} (kategori 4) — yaitu Android \textit{screen pinning} via Capacitor, \textit{fullscreen enforcement} pada browser, serta deteksi \textit{tab-switch} dan \textit{device restart}. Mekanisme eskalasi hukuman berjenjang (\textit{graduated sanction}) diterapkan: pelanggaran pertama mengakibatkan pemblokiran sementara (10 menit), pelanggaran kedua memperpanjang blokir (20 menit), dan pelanggaran ketiga memicu pengumpulan otomatis (\textit{auto-submit}) ujian.
+CBT adalah ujian yang soal, pengerjaan, dan penilaiannya dilakukan memakai komputer~\cite{wainer2000cat}.
+Keuntungannya antara lain penilaian otomatis, soal yang dapat diacak, dan hasil yang cepat diperoleh.
+Pada ujian serentak seperti TKA, banyak peserta menekan tombol \textit{submit} hampir bersamaan di akhir
+waktu ujian. Akibatnya server menerima lonjakan permintaan dalam waktu singkat (\textit{burst traffic}).
 
-\section{Arsitektur Perangkat Lunak Terskala Tinggi}
+\section{\textit{Item Response Theory} (IRT)}
 
-Untuk mengatasi keterbatasan stabilitas perangkat lunak, paradigma pola desain arsitektur berskala tinggi mutlak diaplikasikan:
+IRT adalah metode penilaian yang memperhitungkan karakteristik tiap soal, sehingga skor peserta tidak hanya
+bergantung pada jumlah jawaban benar~\cite{embretson2000}. Pada model tiga parameter (3PL), peluang peserta
+dengan kemampuan $\theta$ menjawab soal $i$ dengan benar adalah:
+\begin{equation}
+	P_i(\theta) = c_i + (1 - c_i)\,\frac{1}{1 + e^{-a_i(\theta - b_i)}}
+\end{equation}
+dengan $a_i$ daya beda soal, $b_i$ tingkat kesulitan soal, dan $c_i$ peluang menebak.
 
-\subsection{Microservices versus Monolithic}
+Penghitungan IRT terdiri dari dua tahap: (1) kalibrasi parameter soal dari data jawaban seluruh peserta, dan
+(2) estimasi kemampuan $\theta$ setiap peserta~\cite{baker2004}. Keduanya memerlukan perhitungan iteratif dan
+semakin berat seiring bertambahnya jumlah peserta dan soal. Oleh karena itu, perhitungan IRT dipisahkan
+menjadi layanan tersendiri pada penelitian ini. Sesuai batasan masalah, yang diukur hanyalah performa
+komputasinya, bukan ketepatan psikometriknya.
 
-Arsitektur sinkronus tradisional \textit{Monolithic} menyatukan seluruh antarmuka, logika bisnis, dan pengolahan basis data dalam satu entitas layanan \citep{Newman2015}. Kelebihannya terletak pada kemudahan implementasi pemantauan jejak pelacakan galat, namun skalabilitasnya amatlah terbatas dan rentan ambruk saat sistem harus mengkompensasi beban asimetris antar fiturnya.
+\section{\textit{Software as a Service} dan \textit{Multi-Tenancy}}
 
-Sebagai antitesis, arsitektur \textit{Microservices} memecah fungsionalitas logika aplikasi menjadi layanan-layanan portabel dan tersendiri \citep{Newman2015}. Metode agnostik perantara ini memastikan bahwa jika fitur layanan penskoran matematis IRT mendadak menerima utilisasi performa ekstrim hingga batas limitnya, maka rekayasawan cukup memberhentikan atau menggandakan klaster peladen layanan IRT itu saja (\textit{scale-up}/\textit{scale-out}), alih-alih memberatkan modul transaksi ujian lain. Dalam konteks Anycademy, metode perpaduan (hybrid) diimplementasikan; sebuah \textit{Modular Monolith} (berbasis sistem Go)\ dipertahankan lantaran kecepatannya mendistribusikan modul manajemen *state* dan ruter, disinkronisasikan bersama \textit{Rest API microservices} cerdas kecerdasan buatan dan perhitungan kalkulasi IRT mandiri menggunakan perantara pustaka Python FastAPI.
-
-\section{Sistem Message Broker dan Antrean Asinkron (Async Queue)}
-
-Strategi optimasi komputasi paling krusial demi mengeliminasi penumpukan beban kueri (*overload*) selama lonjakan ujian massal adalah pelolosan arsitektur *asynchronous* melalui peran mediator pialang pesan (*message broker*) digabung skema alur distribusi antrean (*distributed task queues*).
-
-Penggunaan pangkalan struktur penyimpanan berbasis ingatan utama kilat (*in-memory*) seperti Redis bersama dengan perpustakaan sinkronisasi latar belakang seperti Asynq, memfasilitasi arsitektur pola "Penerbit-Pelanggan" (\textit{Publisher-Subscriber} / Pub-Sub). Ketimbang membiasakan proses penyimpanan kueri jawaban dari belasan ribu terminal ujian membebani baris tulis transaksional PostgreSQL secara sinkron dan mendempet jeda kompilasinya, *web backend* diarahkan sekedar meresahkan persetujuan HTTP 202 ("Jawaban Diterima dalam Antrean"), mendelegasikan payload muatan skoring beruntun, selagi \textit{background worker task} diam-diam me-resolve kalkulasi probabilitas matriks algoritmik IRT dan persistensi penulisan basis data belakangan guna murni mengakomodir kenyamanan layar interaksi peserta tes yang steril (\textit{seamless execution}).
-
-\section{Multi-Tenant SaaS dan Isolasi Data}
-
-Dari sisi komersialisasinya, sistem Anycademy diusung terarsitektur melalui wujud integrasi \textit{Software/System as a Service} (SaaS) bermodel entitas jamak (\textit{multi-tenant}). Multi-tenancy melingkupi metode khusus rekayasa penyebaran di mana sebentuk (\textit{single-instance}) klon aplikasi kode sumber tunggal serta hierarki penyetelan model peladen pangkalan datanya dikonfigurasi simultan demi menyokong berganda penyewa terpisah (klien sekolah, lembaga bimbingan mengajar, institusi, dst.).
-
-Risiko kelemahan dari platform ed-tech tersentralisasi sedemikian adalah terobosan penyekatan privasi dan intervensi batas otoritas rekam jejak (\textit{Security Privileges}). Isolasi logika perpaduan lintas kolom (\textit{Logical Isolation / Shared Database but Isolated Schema}) mereduksi kekhawatiran itu pada beban infrastruktur termurah secara holistik (\textit{Cost Effective}). Validasi restriktif sistem manajemen data RDBMS pada peladen PostgreSQL dipertegas pada lapis regulasi \textit{Row-Level Security} (RLS). Setiap akses terotentikasi dimitigasi secara silang dengan referensi identitas Organisasi/Tenant terkekang yang disusupkan lewat otorisasi berlapis keping \textit{JSON Web Token} (JWT) \citep{Khan2013}.
-
-\section{Lingkaran Interaksi Manusia-Komputer dengan User-Centered Design (ISO 9241-210)}
-
-Dalam industri ed-tech lintas skala SaaS, orkestrasi *backend server* solid tidak akan optimal perancangannya, bilamana dihadapkan kepada kegagalan usabilitas pengguna (*human error*) dikarenakan rancangan antarmuka yang mengacaukan limit memori kognitif klien awam (\textit{cognitive overload}). Pendekatan empiris disiplin teknik Interaksi Manusia-Komputer (HCI) difasilitasi ke dalam kaidah rancang bangun UCD berpedoman standarisasi fabrikasi internasional, yaitu ISO 9241-210: *Human-centred design for interactive systems* \citep{ISO92412010}.
-
-\subsection{Rekayasa Antarmuka UI/UX Berpusat Pengguna}
-
-Model tahapan pengembangan ISO merekomendasikan literasi desain iteratif dan siklus usabilitas *prototyping* kualitatif berbasis kebutuhan langsung target *user*. Di area sistem CBT, implementasi lini layar sentuh UI dan alur pengalaman UX bercabang menjadi dua rute fungsionalitas tumpu:
-
+\textit{Software as a Service} (SaaS) adalah perangkat lunak yang disediakan melalui internet dan digunakan
+bersama oleh banyak pelanggan~\cite{chong2006}. Pelanggan tersebut disebut \textit{tenant}; pada penelitian
+ini berupa sekolah atau bimbingan belajar. Data antar-\textit{tenant} harus terpisah, dan ada tiga cara
+memisahkannya di basis data~\cite{chong2006}:
 \begin{enumerate}
-	\item \textbf{CBT Interaktif bagi Siswa (Laman Ujian Asesmen):} Lingkungan antarmuka yang presisi direkayasa demi meminimalisasi redudansi letak opsi fungsi pemicu, bersih distorsi tata ruang, hingga keandalan koneksi navigasi *autosave* di atas gejolak jaringan lemah, untuk meredakan limit beban stres saat siswa menghadapi tensi tempo ujian penentu tinggi (*High-Stakes Session*).
-	\item \textbf{Dasbor Dasbor Analitik Pendidik (Teacher Portal):} Transkripsi teknis grafis kalkulasi kompleks eksponen dan diskriminasi IRT didekonsolidasikan, mensimplifikasi indikator logistik logaritma mentah menuju panel \textit{insight} wawasan representasi parameter siswa yang lebih intuitif namun esensial merangkum efektivitas *actionable learning decision* pengajaran.
+	\item satu \textit{database} untuk tiap \textit{tenant};
+	\item satu \textit{schema} untuk tiap \textit{tenant} dalam satu \textit{database};
+	\item satu \textit{schema} bersama, dengan kolom \texttt{tenant\_id} pada setiap tabel
+	      (\textit{row-level}), yang dapat dibantu fitur \textit{Row-Level Security} PostgreSQL~\cite{postgresrls}.
 \end{enumerate}
+Penelitian ini hanya memakai pemisahan logis pada row-level sesuai batasan masalah.
 
-\subsection{Kuantifikasi Validasi System Usability Scale (SUS)}
+\section{Monolit, \textit{Modular Monolith}, dan Layanan Mikro}
 
-Menyoal validasi teknikal pasca konstruksi prototipe, verifikasi tingkat kompatibilitas keberhasilan sasaran desain layar dari ISO 9241-210 (\textit{Usability Testing}) ditranslasikan dalam kuantifikasi metrik industri bernilai matematis, yang dikarakteristik melalui tes penyelesaian \textit{System Usability Scale} (SUS) \citep{Brooke1996}. Instrumen pengukuran koefisien SUS terdiri atas sepuluh rangkaian pernyataan umpan survei kuisioner \textit{likelihood} skor 1 hingga 5, mensitesiskan efektivitas kemudahan orientasi antarmuka sasaran; yang lazim dimutlakkan sukses bernilai positif bilamana rekam skor rata rata subjek penilai minimal konsisten meraih klasifikasi metrik akhir $\geq 68$.
+Pada arsitektur \textbf{monolit}, seluruh fitur berada dalam satu aplikasi yang dijalankan sekaligus.
+Pada arsitektur \textbf{layanan mikro}, aplikasi dipecah menjadi beberapa layanan kecil yang berjalan
+terpisah dan saling berkomunikasi lewat jaringan~\cite{lewis2014,newman2021}. Layanan mikro mudah
+diskalakan per bagian, tetapi lebih rumit untuk dikelola~\cite{blinowski2022}.
 
-\section{Pengujian Validitas Skalabilitas Kinerja Perangkat Lunak}
+\textbf{\textit{Modular monolith}} adalah monolit yang dibagi menjadi modul-modul dengan batas yang jelas,
+tetapi tetap dijalankan sebagai satu aplikasi~\cite{fowler2015monolithfirst}. Penelitian ini memakai
+gabungan keduanya: modul autentikasi, \textit{tryout}, dan \textit{user} berada di \textit{modular monolith},
+sedangkan perhitungan IRT yang berat dijadikan layanan mikro agar tidak mengganggu fitur utama.
 
-Kesiapan unjuk gigi performa implementasi infrastruktur \textit{backend} akan divisualisasikan melalui tes stres simulatur komprehensif mengacu kepada parameter audit optimisasi perangkat lunak awam:
+\section{Go dan Python FastAPI}
+
+\textbf{Go} adalah bahasa pemrograman yang mendukung konkurensi lewat \textit{goroutine}, yaitu fungsi ringan
+yang dapat berjalan bersamaan dalam jumlah besar~\cite{donovan2015}. Hal ini cocok untuk melayani banyak
+permintaan sekaligus.
+
+\textbf{Python} memiliki pustaka ilmiah seperti NumPy dan SciPy yang sesuai untuk perhitungan IRT. Namun,
+eksekusi \textit{thread} Python dibatasi oleh \textit{Global Interpreter Lock} (GIL)~\cite{pythondocs}.
+\textbf{FastAPI} adalah \textit{framework} web Python yang mendukung pemrosesan asinkron~\cite{fastapi}.
+
+\section{Antrean Pesan dan Redis}
+
+Antrean pesan (\textit{message queue}) menampung pekerjaan yang masuk lalu memprosesnya satu per satu oleh
+\textit{worker}, sehingga server tidak kewalahan saat terjadi lonjakan~\cite{hohpe2003}. Penerima pekerjaan
+disebut \textit{consumer}. Redis dapat dipakai sebagai antrean, misalnya lewat fitur \textit{Streams} yang
+mendukung \textit{consumer group}~\cite{redisstreams}.
+
+Pesan pada antrean dapat terkirim lebih dari sekali bila terjadi kegagalan~\cite{kleppmann2017}. Karena itu
+pemrosesan dibuat \textbf{idempoten}, artinya memproses pesan yang sama berulang kali menghasilkan data akhir
+yang sama (misalnya dengan mencegah satu peserta menyimpan jawaban dua kali untuk ujian yang sama).
+
+\section{\textit{Race Condition} dan \textit{Database Batching}}
+
+\textit{Race condition} adalah kesalahan yang muncul ketika beberapa proses mengakses data yang sama secara
+bersamaan sehingga hasilnya bergantung pada urutan eksekusi~\cite{kleppmann2017}. Contohnya, dua permintaan
+\textit{submit} dari peserta yang sama diproses bersamaan. Pencegahannya adalah memakai transaksi basis data,
+\textit{unique constraint}, dan pemrosesan idempoten.
+
+Menyimpan data satu per satu ke basis data lambat ketika data masuk sangat banyak. Teknik
+\textit{database batching} menggabungkan banyak data menjadi satu penulisan sekaligus sehingga beban basis
+data berkurang.
+
+\section{Autentikasi}
+
+Autentikasi adalah proses memastikan identitas pengguna. \textit{JSON Web Token} (JWT) adalah token yang
+diberikan setelah \textit{login} dan memuat identitas pengguna~\cite{rfc7519}. Server cukup memeriksa token
+tanpa mencari sesi di basis data pada setiap permintaan. Pada sistem multi-\textit{tenant}, token juga dapat
+memuat identitas \textit{tenant}.
+
+\section{Pengujian Performa}
+
+Pengujian performa mengukur kemampuan sistem pada beban tertentu~\cite{jain1991}. Jenis pengujian yang
+digunakan:
 \begin{itemize}
-	\item \textbf{Throughput:} Frekuensi daya penyelesaian akumulasi paket \textit{I/O requests/transactions} bersih yang sukses diproses peladen hitungan persatuan selang waktu detik — identik didefinisikan sebagai rasio \textit{Requests Per Second} (RPS).
-	\item \textbf{Latensi (Latency/Response Response Time):} Metrik konversi sekuen temporal delta waktu rekam jejak kapan komando antarmuka API terminal pertama kali direquest (\textit{send}) hingga *payload content* usai dikirim kembali utuh (\textit{acknowledge response}).
-	\item \textbf{Tingkat Eksepsi Trafik (Error Rate):} Angka rasio probabilitas kegagalan eksepsi jaringan serta I/O \textit{fatal bug}, yang memetakan tumpahan interupsi \textit{HTTP 5xx Server Error} hingga frekuensi sambungan pemutusan waktu tenggang (\textit{connection timeouts}) akibat peladen tidak kuat menyanggupi lonjakan paksaan beban dalam interval padat serentak.
-	\item \textbf{Utilisasi Komputasi (Resource Metrics):} Batas parameter pemrosesan penggunaan inti sirkuit pemroses data prosesor terunggah (\textit{CPU Allocation}) maupun daya penyimpanan memori \textit{Memory/RAM}.
+	\item \textit{Load testing}: beban sesuai perkiraan penggunaan nyata.
+	\item \textit{Stress testing}: beban dinaikkan sampai sistem mencapai batasnya.
+	\item \textit{Burst testing}: lonjakan beban mendadak, sesuai kondisi akhir ujian.
 \end{itemize}
-Metodologi tinjauan penjelajahan audit peranti di atas divalidasi presisi memakai perangkat bantu replikator lonjakan rekayasa kueri maya bernama \textit{Load Testing} (simulasi perilaku padat pengguna paralel skala riil) dilanjutkan pengerasan kompresi beruntun lewat \textit{Stress Testing} (penentuan *breaking/crash points* saat rentetan lalu lintas memprovokasi muatan paksaan abnormalitas trafik melampaui batasan kapasitas kognitif mesin arsitektur yang disediakan).
 
-\section{Kesenjangan Penelitian (Research Gap) dan Pemosisian}
+Metrik yang diukur:
+\begin{itemize}
+	\item \textbf{\textit{Throughput}}: jumlah permintaan berhasil per detik, $T = N_{\text{sukses}} / t$.
+	\item \textbf{Latensi}: waktu respons, dilihat dari rata-rata dan percentil p95/p99. Percentil dipakai
+	      karena sebagian kecil respons yang lambat dapat sangat memengaruhi pengguna~\cite{dean2013tail}.
+	\item \textbf{Tingkat galat}: persentase permintaan yang gagal.
+	\item \textbf{Penggunaan CPU dan RAM} pada setiap komponen sistem.
+\end{itemize}
 
-Berdasarkan tinjauan pustaka di atas, tiga kesenjangan penelitian (\textit{research gap}) teridentifikasi:
-\begin{enumerate}
-	\item Platform ujian online yang ada menangani penilaian psikometrik (IRT) \textbf{atau} integritas ujian (anti-cheat), tetapi belum ada yang mengintegrasikan keduanya dalam satu arsitektur SAAS.
-	\item Mekanisme anti-kecurangan yang ada umumnya bersifat biner (\textit{block}/\textit{allow}) tanpa eskalasi hukuman berjenjang yang memberikan kesempatan koreksi kepada peserta.
-	\item Literatur yang mendokumentasikan pengujian beban arsitektur SAAS ujian yang menggabungkan \textit{message queue}, \textit{microservices} IRT, dan deteksi anti-kecurangan secara simultan masih terbatas.
-\end{enumerate}
+% TODO: Sebutkan alat uji beban yang dipilih (k6 / Locust / JMeter) dan rujukannya.
 
-Penelitian ini memposisikan Anycademy sebagai solusi yang mengisi ketiga kesenjangan tersebut: sebuah platform SAAS CBT yang mengintegrasikan deteksi kecurangan multi-platform dengan eskalasi hukuman berjenjang dan penilaian IRT dalam arsitektur \textit{modular monolith} + \textit{microservices}. Validasi dilakukan melalui pengujian beban sintetik (\textit{load testing} dengan K6) dan pengujian efektivitas deteksi anti-kecurangan pada tiga platform target (Android, desktop browser, dan web).
+%==============================================================
+\section{Kerangka Pemikiran}
+%==============================================================
+
+Alur pemikiran penelitian ini adalah sebagai berikut. Pertama, ujian serentak menimbulkan lonjakan
+permintaan dan beban perhitungan IRT. Kedua, masalah tersebut ditangani dengan memisahkan perhitungan IRT
+dari aplikasi utama (\textit{modular monolith} Go dan layanan Python) serta memakai antrean Redis dan
+\textit{batching} untuk menyimpan data. Ketiga, rancangan diuji dengan simulasi lebih dari 1000 peserta untuk
+mengetahui \textit{throughput}, latensi, dan penggunaan CPU/RAM.
+
+%==============================================================
+\section{Posisi Penelitian}
+%==============================================================
+
+Penelitian terdahulu umumnya membandingkan monolithic dan layanan mikro secara umum atau membahas SaaS
+multi-\textit{tenant} tanpa pengujian beban ujian serentak. Penelitian ini melengkapinya dengan studi kasus
+platform ujian Anycademy: merancang arsitektur gabungan \textit{modular monolith} dan layanan mikro IRT,
+membangun \textit{pipeline} penyerahan ujian berantre, dan mengukur batas performanya.

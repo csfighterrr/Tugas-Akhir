@@ -1,116 +1,438 @@
 \chapter{METODE PENELITIAN}
 
-% Research methodology outlining system architecture design, engineering phases, 
-% backend load testing setups, and frontend UI/UX validation metrics.
+Bab ini menjelaskan metode yang digunakan untuk menjawab rumusan masalah, yaitu jenis penelitian,
+tahapan penelitian, rancangan arsitektur sistem, skema basis data, serta rancangan pengujian beban
+(\textit{load testing} dan \textit{stress testing}).
 
-Penelitian ini dilaksanakan menggunakan kerangka kerja Rekayasa Perangkat Lunak (Software Engineering) terstruktur. Sasaran utamanya adalah membangun, mendemonstrasikan, dan memvalidasi keandalan arsitektur \textit{Software as a Service} (SaaS) Anycademy dalam menangani kalkulasi \textit{Item Response Theory} (IRT) serta lalu lintas konkuren berskala masif.
+% Preamble: \usepackage{amsmath, booktabs, tabularx, array, graphicx, float, tikz}
+% Diagram pada bab ini digambar langsung dengan TikZ agar mudah disunting dan tetap tajam.
 
-\section{Alur Penelitian}
+\tikzset{
+	diag/.style={font=\footnotesize, >={Latex[length=2mm]}},
+	proses/.style={draw=blue!55!black, fill=blue!7, rounded corners=2pt, align=center,
+			minimum width=8.4cm, minimum height=0.8cm, inner sep=4pt},
+	prosesakhir/.style={proses, draw=green!45!black, fill=green!8},
+	komponen/.style={draw=black!60, fill=gray!8, rounded corners=2pt, align=center,
+			minimum height=1.0cm, inner sep=3pt, text width=2.2cm},
+	antrean/.style={komponen, fill=orange!12},
+	data/.style={draw=black!60, fill=gray!12, cylinder, shape border rotate=90,
+			aspect=0.25, align=center, minimum height=1.0cm, inner sep=3pt, text width=2.2cm},
+	panah/.style={->, semithick, draw=black!70},
+	duaarah/.style={<->, semithick, draw=black!70},
+	rel/.style={draw=black!65, semithick},
+	aktor/.style={draw=black!60, fill=blue!8, rounded corners=2pt, align=center,
+			minimum width=2.1cm, minimum height=0.7cm, inner sep=2pt},
+	catatan/.style={draw=black!40, dashed, rounded corners, fill=blue!5, font=\scriptsize,
+			align=center, inner sep=3pt, text width=1.5cm},
+}
 
-Tahapan rekayasa dilaksanakan melalui siklus pengembangan sekuensial yang berfokus pada desain infrastruktur sistem terdistribusi, yang meliputi fase-fase berikut:
+%==============================================================
+\section{Jenis dan Pendekatan Penelitian}
+%==============================================================
 
-\begin{enumerate}
-	\item \textbf{Analisis Kebutuhan Arsitektural:} Mendefinisikan spesifikasi batasan konkurensi (misal: sanggup menangani $10.000$ \textit{request} per detik) dan limitasi kebutuhan isolasi \textit{multi-tenant}.
-	\item \textbf{Perancangan Sistem \& Topologi:} Memetakan diagram komunikasi antara proksi \textit{frontend}, API \textit{Go Monolith}, antrean basis \textit{Redis}, dan layanan \textit{microservices Python}.
-	\item \textbf{Implementasi \& Pengkodean:} Menerjemahkan spesifikasi desain backend ke dalam kode program riil (deployment lewat \textit{Docker Compose}) serta mengembangkan antarmuka klien menggunakan *React/Vite*.
-	\item \textbf{Pengujian Kinerja (Backend):} Mengeksekusi pengetesan resistensi (\textit{Load \& Stress Testing}) melalui platform kompilator \textit{synthetic burst traffic}.
-	\item \textbf{Pengujian Integritas (Anti-Cheat):} Mensimulasikan skenario pelanggaran pada tiga platform target (Android, desktop web, mobile web) untuk memvalidasi efektivitas deteksi dan eskalasi hukuman.
-	\item \textbf{Pengujian Usabilitas (Frontend):} Memvalidasi kelugasan UI/UX dasbor pendidik dan CBT siswa memanfaatkan metrik \textit{System Usability Scale} (SUS).
-	\item \textbf{Evaluasi \& Pelaporan:} Penarikan rujukan empiris analisis statistik berdasar grafik *throughput latency* dan nilai batas ukur kuesioner kelayakan SUS.
-\end{enumerate}
+Penelitian ini merupakan penelitian rekayasa perangkat lunak dengan pendekatan eksperimen kuantitatif.
+Penelitian dilakukan dalam bentuk studi kasus pada platform ujian Anycademy. Sistem dirancang dan
+diimplementasikan sebagai prototipe, kemudian diuji dengan simulasi beban pada lingkungan terkontrol.
+Hasil pengujian berupa data numerik (\textit{throughput}, latensi, dan penggunaan CPU/RAM) yang dianalisis
+untuk menjawab rumusan masalah.
 
-\section{Perancangan Arsitektur Sistem}
+%==============================================================
+\section{Tahapan Penelitian}
+%==============================================================
 
-Sistem dirancang memakai topologi gabungan fungsional silang (\textit{Hybrid Distributed Structure}). Komponen dibagi berdasarkan porsi intensitas komputasinya guna menghindari pemblokiran *thread* pemrosesan I/O.
-
-\subsection{Topologi Layanan Modular (Modular Monolith \& Microservices)}
-Modul transaksi umum (otentikasi otorisasi lintas portal organisasi, manajemen kursus, penagihan IPG, dan alur perizinan formulir siswa) disatukan ke dalam blok **Golang Main API** berarsitektur *Modular Monolith*. Pilihan bahasa Go dilandasi oleh kecakapan kompilator aslinya di pengolahan *goroutines* paralel.
-Sebaliknya, modul beban mesin kecerdasan algoritmik murni diestafetkan ke blok khusus **Python Microservices** (\textit{AI-Service} dan \textit{IRT-Service}). Layanan ini merangkum *endpoint* eksternal dari NLP, transkripsi *Image to Text* (OCR), beserta kalibrasi perhitungan kompleks probabilitas bobot nilai IRT agar tidak merebut alokasi ingatan memori perute utama.
-
-\subsection{Skema Message Queue Asinkronus}
-Untuk mengatasi problem luapan lalu-lintas kolektif (\textit{thundering herd}) spesifik jam hitung mundur kumpul jawaban (submit), rekayasa perantara pialang pesan ditugaskan kepada klaster **Redis**. Modul API Go akan mendorong (push) struktur jawaban JSON mentah (\textit{payload}) murni ke baris antrean sementara dan merespon pengakuan ke *frontend* secara instan. Di latar layar, pekerja terdistribusi (*background workers*) mengkonsumsi memori tersebut lalu perlahan meresolusinya dan menyuntik pembaruan permanen penulisan (*write locks*) kepada tabel pangkalan PostgreSQL tanpa merampas kuota basis peladen SQL seketika.
-
-\subsection{Desain Database Multi-Tenancy}
-Repositori *PostgreSQL* disusun mengusung skema isolasi data logis tingkat keamanan baris (\textit{Row-Level Security/RLS}). Setiap entitas tabel krusial memiliki struktur penanda rujukan identifikasi unik ID Tenan/Organisasi. Peraturan kebijakan (Policy) hak tangkap akses pangkalan data direstriksi otomatis menelusuri klaim sertifikat *JSON Web Token* (JWT) yang dienkripsi rahasia, memastikan satu guru tidak bisa menarik lembar analitik silang dari sekolahan atau institut saingannya.
-
-\section{Perancangan Antarmuka UI/UX (ISO 9241-210)}
-
-Rekayasa perwujudan purwarupa penampang muka diejawantahkan secara berulang iteratif (\textit{Iterative Design}). Pada fase desain sketsa rendah (\textit{Wireframing}), tata letak ruang kosong dasbor (\textit{white-space}) penampang layar resolusi monitor sekolah atau tablet murid dimodelkan. Progres ini memuncak via kompilasi purwarupa *high-fidelity* yang menganut sistem desain terpusat (contoh komponen *shadcn/ui* bawaan *Tailwind CSS*) agar pola konsistensi psikomotor usabilitas tidak berubah drastis sepanjang alur interaktivitas sesi kuis simulasi stres maupun pencarian nilai logistik.
-
-\section{Skenario Evaluasi \& Pengujian}
-
-Tiga tipe pengujian parameter disiapkan guna membuktikan legitimasi skalabilitas, integritas, maupun kelugasan desain perangkat lunak tesis:
-
-\subsection{Pengujian Performa Backend (Load \& Stress Testing)}
-Sinyal trafik lonjakan tinggi buatan (*syntethic burst traffic*) akan dihasilkan memakai instrumen pengujian komersial \textit{Apache JMeter} atau piranti mutakhir modern berlandaskan Go seperti \textit{k6}.
-Skenario beban bertamu akan mengatur \textit{arrival rate} yang eksponensial di rentang durasi singkat (misal: tembakan $1.000$ hingga $10.000$ kueri kumpul kuis per detik pada satu interval menit yang fluktuatif).
-Sasaran statistik yang dikoleksi adalah:
-\begin{enumerate}
-	\item \textbf{RPS (Requests Per Second) aktual:} Seberapa banyak lalu lintas tersaring persekian milidetik yang divalidasi HTTP 20X oleh Nginx/Router tanpa hangus tumpah (*Dropped Packets*).
-	\item \textbf{Latensi Waktu Respons:} Waktu tunggu (*p95 / p99 percentiles delay*) rata-rata klien sebelum mendapatkan instruksi sukses layar CBT.
-	\item \textbf{Error Rate:} Rekam kemunculan putus sambungan atau ambruk layanan (HTTP 502/503/504).
-	\item \textbf{Hardware Utilisasi:} Observasi persentase batas alokasi serapan limit RAM beserta inti CPU *server*.
-\end{enumerate}
-
-\subsection{Pengujian Efektivitas Anti-Kecurangan}
-
-Pengujian efektivitas sistem anti-kecurangan dilakukan melalui simulasi skenario pelanggaran pada tiga platform target:
+Penelitian dilakukan melalui tahapan berikut, yang dirangkum pada Gambar~\ref{fig:alur-penelitian}.
 
 \begin{enumerate}
-	\item \textbf{Platform Android (Capacitor):} Simulasi keluar dari mode \textit{screen pinning}, \textit{background app resume}, dan restart perangkat melalui Android Debug Bridge (ADB) pada perangkat fisik. Verifikasi bahwa sistem mendeteksi dan mencatat pelanggaran sesuai tipe (\texttt{FOCUS\_LOST}, \texttt{SCREEN\_OFF}, \texttt{EXIT\_SCREEN\_PINNING}) dengan latensi maksimum 500 ms.
-
-	\item \textbf{Platform Desktop/Web (Browser):} Simulasi perpindahan tab (\texttt{visibilitychange}), kehilangan fokus jendela (\texttt{blur}), dan keluar dari mode layar penuh (\texttt{fullscreenchange}). Verifikasi bahwa \textit{grace period} (default 5 detik) berfungsi dan pelanggaran di luar \textit{grace period} tercatat.
-
-	\item \textbf{Eskalasi Hukuman:} Verifikasi bahwa pelanggaran pertama mengakibatkan pemblokiran (\textit{block}) sesuai durasi konfigurasi (10 menit default), pelanggaran kedua memperpanjang blokir (20 menit), dan pelanggaran ketiga memicu \textit{auto-submit} ujian secara otomatis. Verifikasi bahwa status pemblokiran (\texttt{blocked\_until}) diterapkan secara server-side dan tidak dapat dimanipulasi dari klien.
+	\item \textbf{Studi literatur.} Mempelajari CBT, IRT, SaaS multi-\textit{tenancy}, arsitektur \textit{modular monolith} dan layanan mikro,
+	      antrean pesan, serta pengujian performa (Bab II).
+	\item \textbf{Analisis kebutuhan.} Menentukan kebutuhan fungsional dan non-fungsional sistem
+	      (Subbab~\ref{sec:kebutuhan}).
+	\item \textbf{Perancangan arsitektur.} Merancang topologi sistem, alur integrasi antarmodul, dan skema basis
+	      data ganda (Subbab~\ref{sec:perancangan}).
+	\item \textbf{Implementasi prototipe.} Membangun modul autentikasi, \textit{pipeline} penyerahan ujian, dan
+	      layanan IRT sesuai rancangan.
+	\item \textbf{Pengujian.} Menjalankan skenario \textit{load}, \textit{burst}, dan \textit{stress test}
+	      (Subbab~\ref{sec:pengujian}).
+	\item \textbf{Analisis hasil dan kesimpulan.} Mengolah data pengujian, menentukan batas performa sistem,
+	      dan menarik kesimpulan.
 \end{enumerate}
 
-Metrik pengukuran:
-\begin{itemize}
-	\item \textbf{Detection Rate:} Persentase pelanggaran simulasi yang berhasil terdeteksi.
-	\item \textbf{False Positive Rate:} Jumlah \textit{false alarm} akibat kejadian sistem operasi yang sah (notifikasi, status baterai, pop-up sistem).
-	\item \textbf{Detection Latency:} Waktu antara terjadinya pelanggaran hingga tercatat di server.
-	\item \textbf{Escalation Accuracy:} Kesesuaian aksi eskalasi (block/auto-submit) dengan konfigurasi.
-\end{itemize}
-
-\subsection{Pengujian Antarmuka Frontend (Usabilitas SUS)}
-Sampel survei akan mendata partisipasi audiens representatif ($N \geq 30$ responden campuran, meliputi peraga peran tenaga kependidikan penganalisis nilai dasbor dan representasi murid penyimak portal *student exam browser*). Indeks nilai instrumen validasi kuesioner \textit{System Usability Scale} sepuluh set pertanyaan direkap guna menyimpulkan justifikasi kepuasan pemakaian sasaran (\textit{acceptance threshold} $\geq 68$ skor batas konversi minimum standarisasi ISO).
-
-\section{Lingkungan Implementasi}
-
-Guna menjamin validitas kemanjuran proses rekayasa berulang, struktur ekosistem dasar (lingkungan instalasi piranti keras simulasi klaster *server* serta versi *library* fiksasi *software*) ditetapkan eksak sebagai berikut:
-\begin{itemize}
-	\item \textbf{Backend Core:} Golang 1.25.1.
-	\item \textbf{Microservices Environment:} Python 3.12/3.14 dipersenjatai kapabilitas FastAPI, NumPy, \& Tesseract OCR.
-	\item \textbf{Frontend Application:} *React* 18.3 dirakit lewat pendistribusi modul *Vite*.
-	\item \textbf{Infrastruktur Persistensi \& Buffer Data:} PostgreSQL v15 (melalui rute *Relational Database*) saling membedayakan tangkapan memori Redis v7 (*Cache/MQ Broker*).
-	\item \textbf{Piranti Orkestrasi Deployment:} Ruang kontainer *Docker Engine* tersinkronisasi via *Docker Compose*.
-\end{itemize}
-
-\subsection{Rangkuman Technology Stack}
-
-\begin{table}[H]
+\begin{figure}[htbp]
 	\centering
-	\caption{Technology Stack Platform Anycademy}
-	\label{tab:tech-stack}
-	\begin{tabular}{|l|l|l|}
-		\hline
-		\textbf{Layer} & \textbf{Technology}          & \textbf{Keterangan}                         \\
-		\hline
-		Frontend       & React 18 + Vite + TypeScript & SPA, shadcn/ui, Tailwind CSS                \\
-		               & Capacitor 8                  & Mobile bridge (Android/iOS)                 \\
-		               & Electron                     & Desktop app (Windows/Mac/Linux)             \\
-		\hline
-		Backend API    & Go 1.25 + Gin                & Modular monolith, 7 domain modul            \\
-		               & PostgreSQL (Supabase)        & Data relasional (user, payment, course)     \\
-		               & MongoDB Atlas                & Data ujian (soal, submission, sesi)         \\
-		               & Redis 7                      & Cache + Asynq queue + distributed locks     \\
-		\hline
-		Microservices  & FastAPI + Python             & AI Service: OCR (Tesseract), LLM parsing    \\
-		               & FastAPI + Python             & IRT Service: 3PL/MIRT (NumPy, SciPy, girth) \\
-		\hline
-		DevOps         & Docker + Docker Compose      & Orkestrasi kontainer multi-service          \\
-		               & Nginx                        & Reverse proxy + TLS termination             \\
-		               & K6                           & Load dan stress testing                     \\
-		\hline
-	\end{tabular}
+	\begin{tikzpicture}[diag, node distance=5mm]
+		\node[proses] (lit) {\textbf{Studi literatur}\\[1pt]
+			\scriptsize CBT, IRT, SaaS multi-\textit{tenant}, arsitektur, dan uji performa};
+		\node[proses, below=of lit] (keb) {\textbf{Analisis kebutuhan}\\[1pt]
+			\scriptsize kebutuhan fungsional dan non-fungsional};
+		\node[proses, below=of keb] (ranc) {\textbf{Perancangan arsitektur}\\[1pt]
+			\scriptsize topologi sistem, integrasi modul, dan skema basis data ganda};
+		\node[proses, below=of ranc] (impl) {\textbf{Implementasi prototipe}\\[1pt]
+			\scriptsize autentikasi, \textit{pipeline} penyerahan ujian, dan layanan IRT};
+		\node[proses, below=of impl] (uji) {\textbf{Pengujian}\\[1pt]
+			\scriptsize \textit{load}, \textit{burst}, dan \textit{stress test}};
+		\node[prosesakhir, below=of uji] (analisis) {\textbf{Analisis hasil dan kesimpulan}\\[1pt]
+			\scriptsize pengolahan data, batas performa, dan kesimpulan};
+
+		\foreach \a/\b in {lit/keb, keb/ranc, ranc/impl, impl/uji, uji/analisis}{
+				\draw[panah] (\a) -- (\b);
+			}
+	\end{tikzpicture}
+	\caption{Alur penelitian}
+	\label{fig:alur-penelitian}
+\end{figure}
+
+%==============================================================
+\section{Analisis Kebutuhan}
+\label{sec:kebutuhan}
+%==============================================================
+
+\subsection{Kebutuhan Fungsional}
+
+\begin{enumerate}
+	\item Sistem mengautentikasi pengguna (peserta, pengajar, admin) dan membatasi akses sesuai peran serta \textit{tenant}-nya.
+	\item Sistem menerima jawaban peserta dan menyimpannya tanpa kehilangan maupun duplikasi data.
+	\item Sistem menghitung skor peserta dengan metode IRT setelah ujian dikumpulkan.
+	\item Sistem memisahkan data tiap institusi (\textit{tenant}).
+	\item Sistem mencatat pelanggaran ujian (misalnya berpindah tab) sebagai bagian dari simulasi anti-kecurangan.
+\end{enumerate}
+
+\subsection{Kebutuhan Non-Fungsional}
+
+Target kebutuhan non-fungsional pada Tabel~\ref{tab:kebutuhan-nf} digunakan sebagai kriteria keberhasilan
+pengujian.
+
+% TODO: Sesuaikan angka target dengan hasil uji pendahuluan dan kapasitas server yang dipakai.
+
+\begin{table}[htbp]
+	\centering
+	\caption{Target kebutuhan non-fungsional}
+	\label{tab:kebutuhan-nf}
+	\small
+	\begin{tabularx}{\textwidth}{p{0.25\textwidth} X}
+		\toprule
+		\textbf{Aspek}      & \textbf{Target}                                                                                       \\
+		\midrule
+		\textit{Throughput} & Mampu melayani lebih dari 1000 permintaan penyerahan per detik pada \textit{burst}                    \\
+		Latensi             & Latensi p95 endpoint penyerahan kurang dari 500 ms pada 1000 peserta serentak                         \\
+		Tingkat galat       & Kurang dari 1\% permintaan gagal                                                                      \\
+		Integritas data     & Tidak ada data hilang dan tidak ada data ganda                                                        \\
+		Ketahanan           & Antrean pulih dan seluruh data tersimpan setelah salah satu komponen dimatikan dan dihidupkan kembali \\
+		\bottomrule
+	\end{tabularx}
 \end{table}
+
+%==============================================================
+\section{Perancangan Sistem}
+\label{sec:perancangan}
+%==============================================================
+
+\subsection{Topologi Arsitektur SaaS}
+
+Arsitektur yang dirancang terdiri dari \textit{modular monolith} berbahasa Go sebagai pusat logika aplikasi,
+layanan IRT berbahasa Python (FastAPI) yang dipisah dari aplikasi utama, Redis untuk \textit{cache}, kunci
+terdistribusi, dan antrean tugas (asynq), serta dua basis data: MongoDB untuk data ujian dan PostgreSQL untuk
+data relasional. Topologinya digambarkan pada Gambar~\ref{fig:topologi} dan komponennya dijelaskan pada
+Tabel~\ref{tab:komponen}.
+
+% Preamble: \usetikzlibrary{positioning,fit,backgrounds,calc,arrows.meta}
+\begin{figure}[htbp]
+	\centering
+	\resizebox{\linewidth}{!}{%
+		\begin{tikzpicture}[diag, node distance=9mm and 14mm, every node/.append style={align=center}]
+			\node[komponen] (klien) {\textbf{Klien}\\[1pt]\scriptsize peserta};
+			\node[komponen, right=of klien] (proxy) {\textbf{Reverse proxy}\\[1pt]\scriptsize Traefik};
+			\node[komponen, right=of proxy, text width=3.2cm, minimum height=2.3cm] (mono)
+			{\textbf{Modular monolith}\\[-1pt]\textbf{(Go)}\\[1pt]\scriptsize Auth \textbar{} Ujian \textbar{} Akademi\\[-1pt]\scriptsize + worker asynq};
+			\node[antrean, above=16mm of mono] (redis) {\textbf{Redis}\\[1pt]\scriptsize antrean asynq, \textit{cache}, kunci};
+			\node[komponen, right=of mono] (irt) {\textbf{Layanan IRT}\\[1pt]\scriptsize FastAPI};
+
+			% Basis data di bawah monolith: MongoDB (kiri) dan PostgreSQL (kanan)
+			\node[data] (mongo) at ($(mono.south)+(-24mm,-30mm)$) {\textbf{MongoDB}\\[1pt]\scriptsize ujian, soal, penyerahan};
+			\node[data] (pg) at ($(mono.south)+(24mm,-30mm)$) {\textbf{PostgreSQL}\\[1pt]\scriptsize akun, akademi, pembayaran};
+
+			\draw[panah] (klien) -- (proxy);
+			\draw[panah] (proxy) -- node[above, font=\scriptsize]{HTTP} (mono);
+			\draw[panah] (mono) -- node[above, font=\scriptsize]{HTTP batch} (irt);
+
+			% Antrean asynq: enqueue (naik) dan dequeue (turun) dipisah agar tidak bertumpuk
+			\draw[panah] ([xshift=-3mm]mono.north) -- node[left, font=\scriptsize]{enqueue} ([xshift=-3mm]redis.south);
+			\draw[panah] ([xshift=3mm]redis.south) -- node[right, font=\scriptsize]{dequeue} ([xshift=3mm]mono.north);
+
+			% Akses basis data dari monolith
+			\draw[duaarah] ([xshift=-14mm]mono.south) -- ($(mongo.north)+(10mm,0)$);
+			\draw[duaarah] ([xshift=14mm]mono.south) -- ($(pg.north)+(-10mm,0)$);
+
+			\coordinate (bawah) at ($(pg.south)+(0,-6mm)$);
+			\begin{scope}[on background layer]
+				\node[draw=black!35, dashed, rounded corners, inner sep=9pt, fill=black!2,
+					fit=(proxy)(mono)(redis)(irt)(mongo)(pg)(bawah)] (server) {};
+				\node[anchor=south west, font=\scriptsize\itshape, inner sep=2pt]
+				at (server.north west) {Lingkungan server (Docker)};
+			\end{scope}
+		\end{tikzpicture}%
+	}
+	\caption{Topologi arsitektur sistem}
+	\label{fig:topologi}
+\end{figure}
+
+\begin{table}[htbp]
+	\centering
+	\caption{Komponen sistem}
+	\label{tab:komponen}
+	\small
+	\begin{tabularx}{\textwidth}{p{0.27\textwidth} X}
+		\toprule
+		\textbf{Komponen}              & \textbf{Fungsi}                                                                                                                                                \\
+		\midrule
+		\textit{Reverse proxy}         & Menerima permintaan dari klien, mengakhiri TLS, dan meneruskannya ke aplikasi (Traefik pada produksi)                                                         \\
+		\textit{Modular monolith} (Go) & Menjalankan modul autentikasi, ujian, akademi, formulir, bank soal, dan pembayaran; menerima penyerahan ujian dan memasukkan tugas penilaian ke antrean          \\
+		Redis                          & Menampung antrean tugas (asynq), \textit{cache} sesi, dan kunci terdistribusi                                                                                  \\
+		\textit{Worker} (asynq)        & \textit{Goroutine} dalam proses monolith yang mengambil tugas dari antrean, meminta skor ke layanan IRT secara \textit{batch}, lalu menyimpan hasilnya ke MongoDB \\
+		Layanan IRT (FastAPI)          & Menghitung skor IRT; dijalankan terpisah agar beban hitungan tidak mengganggu aplikasi utama                                                                  \\
+		MongoDB                        & Menyimpan data dokumen: ujian, soal, bank soal, penyerahan dan skor, formulir, serta kode akses                                                                \\
+		PostgreSQL                     & Menyimpan data relasional: akun, profil dan peran, akademi, pendaftaran, pembayaran, dan pembagian pendapatan (melalui Supabase)                              \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+\subsection{Pemodelan Integrasi Modul: Alur Penyerahan Ujian}
+
+Alur penyerahan ujian pada sistem yang diusulkan adalah sebagai berikut:
+\begin{enumerate}
+	\item Peserta mengirim penyerahan sesi ujian. Modul autentikasi memverifikasi token JWT peserta.
+	\item Monolith memeriksa status sesi di MongoDB. Sesi yang sudah dikumpulkan atau dinilai ditolak, sehingga
+	      penyerahan ganda tidak diproses dua kali.
+	\item Monolith memperbarui status sesi menjadi \textit{submitted} di MongoDB, lalu memasukkan tugas
+	      perhitungan IRT ke antrean asynq di Redis dan menandai sesi sebagai \textit{grading\_in\_progress}.
+	\item Sistem membalas \textit{200 OK} kepada peserta. Perhitungan IRT berjalan di latar belakang.
+	\item \textit{Worker} mengambil tugas dari antrean, mengumpulkannya menjadi \textit{batch}, lalu meminta skor
+	      ke layanan IRT melalui \texttt{POST /api/v1/irt/batch-calculate}.
+	\item \textit{Worker} menyimpan estimasi kemampuan (\textit{theta}) dan skor ke MongoDB. Tugas yang gagal
+	      dicoba ulang dengan jeda yang bertambah; tugas yang gagal melewati batas percobaan diarsipkan sebagai
+	      antrean gagal.
+\end{enumerate}
+
+Alur ini divisualisasikan pada Gambar~\ref{fig:sequence}.
+
+\begin{figure}[htbp]
+	\centering
+	\newcommand{\msg}[4]{%
+		\draw[panah] (#1 |- 0,#2) -- node[above, font=\scriptsize, fill=white, inner sep=1pt,
+			align=center]{#4} (#3 |- 0,#2);}
+	\newcommand{\msgbalas}[4]{%
+		\draw[panah, dashed] (#1 |- 0,#2) -- node[above, font=\scriptsize, fill=white,
+			inner sep=1pt, align=center]{#4} (#3 |- 0,#2);}
+	\begin{tikzpicture}[diag]
+		\node[aktor] (p) at (0,0) {\textbf{Peserta}};
+		\node[aktor] (a) at (2.4,0) {\textbf{Monolith}\\\scriptsize Go};
+		\node[aktor] (m) at (4.8,0) {\textbf{MongoDB}};
+		\node[aktor] (r) at (7.2,0) {\textbf{Redis}\\\scriptsize asynq};
+		\node[aktor] (w) at (9.6,0) {\textbf{Worker}\\\scriptsize (Go)};
+		\node[aktor] (i) at (12.0,0) {\textbf{Layanan IRT}\\\scriptsize FastAPI};
+
+		\foreach \n in {p,a,m,r,w,i}{
+				\draw[dashed, black!35] (\n.south) -- ++(0,-11.6);
+			}
+
+		\msg{p}{-1.1}{a}{kirim penyerahan + JWT}
+		\node[catatan] at (1.2,-1.75) {verifikasi token\\dan peran};
+		\msg{a}{-2.7}{m}{update status: submitted}
+		\msgbalas{m}{-3.4}{a}{ok}
+		\msg{a}{-4.1}{r}{enqueue tugas IRT}
+		\msg{a}{-4.8}{m}{status: grading\_in\_progress}
+		\msgbalas{a}{-5.5}{p}{\textit{200 OK}}
+		\msg{w}{-6.3}{r}{dequeue}
+		\msgbalas{r}{-7.0}{w}{tugas}
+		\msg{w}{-7.8}{i}{POST batch-calculate}
+		\msgbalas{i}{-8.5}{w}{$\theta$, skor}
+		\msg{w}{-9.2}{m}{simpan theta dan skor}
+
+		\node[draw, dashed, rounded corners, fill=yellow!8, align=left, font=\scriptsize,
+			anchor=north west, text width=13.2cm] at ($(p.west |- 0,-10.2)$)
+		{Tugas yang gagal dicoba ulang dengan jeda yang bertambah. Setelah batas percobaan habis,
+			tugas diarsipkan sebagai antrean gagal.};
+	\end{tikzpicture}
+	\caption{Alur penyerahan ujian}
+	\label{fig:sequence}
+\end{figure}
+
+\subsection{Skema Basis Data}
+
+Sistem menggunakan dua basis data dengan pembagian berdasarkan jenis data. PostgreSQL, yang dikelola melalui
+Supabase, menyimpan data relasional yang memerlukan kunci asing dan transaksi, yaitu akun, akademi,
+pembayaran, dan pembagian pendapatan. MongoDB menyimpan dokumen ujian yang strukturnya beragam, yaitu ujian,
+soal, formulir, dan penyerahan peserta. Modul Go mengakses PostgreSQL melalui koneksi SQL dan REST Supabase,
+sedangkan MongoDB diakses melalui driver resmi. Tabel~\ref{tab:skema-pg} dan Tabel~\ref{tab:skema-mongo}
+merangkum kelompok tabel dan koleksi utama.
+
+\begin{table}[htbp]
+	\centering
+	\caption{Tabel utama basis data PostgreSQL}
+	\label{tab:skema-pg}
+	\small
+	\begin{tabularx}{\textwidth}{p{0.42\textwidth} X}
+		\toprule
+		\textbf{Tabel}                                                                                 & \textbf{Keterangan}                                                    \\
+		\midrule
+		\texttt{auth.users}                                                                            & Akun autentikasi (dikelola Supabase Auth)                              \\
+		\texttt{user\_management.profiles}, \texttt{user\_management.user\_roles}                      & Profil pengguna dan peran pengguna                                     \\
+		\texttt{academies.academy}                                                                     & Data akademi penyelenggara                                             \\
+		\texttt{academy\_enrollments}                                                                  & Pendaftaran peserta ke akademi                                         \\
+		\texttt{payments}                                                                              & Transaksi pembayaran                                                   \\
+		\texttt{revenue\_splits}, \texttt{revenue\_split\_configs}, \texttt{payout\_requests}          & Pembagian pendapatan, konfigurasinya, dan permintaan pencairan         \\
+		\texttt{platform\_settings}                                                                    & Pengaturan platform                                                    \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+\begin{table}[htbp]
+	\centering
+	\caption{Koleksi utama basis data MongoDB}
+	\label{tab:skema-mongo}
+	\small
+	\begin{tabularx}{\textwidth}{p{0.42\textwidth} X}
+		\toprule
+		\textbf{Koleksi}                                                                                                                                  & \textbf{Keterangan}                                                                                       \\
+		\midrule
+		\texttt{exams}                                                                                                                                    & Definisi ujian beserta sesi-sesinya                                                                       \\
+		\texttt{questions}, \texttt{question\_bank\_items}, \texttt{question\_bank\_folders}                                                              & Soal, bank soal, dan folder bank soal                                                                     \\
+		\texttt{submissions}                                                                                                                              & Penyerahan peserta: jawaban per sesi, status, skor, dan estimasi kemampuan (\textit{theta})               \\
+		\texttt{exam\_access}, \texttt{exam\_enrollments}, \texttt{exam\_payments}, \texttt{access\_codes}, \texttt{access\_code\_redemptions}, \texttt{access\_code\_purchases} & Hak akses, pendaftaran, pembayaran, dan kode akses ujian                                                 \\
+		\texttt{exam\_forms}, \texttt{exam\_form\_submissions}                                                                                            & Formulir dan isiannya                                                                                     \\
+		\texttt{exam\_audit\_logs}, \texttt{error\_logs}                                                                                                  & Catatan audit dan galat                                                                                   \\
+		\texttt{schools}                                                                                                                                  & Data sekolah                                                                                              \\
+		\texttt{materials}, \texttt{chapters}, \texttt{video\_progress}, \texttt{academy\_enrollment\_settings}                                           & Materi akademi dan kemajuan belajar video                                                                 \\
+		\texttt{user\_google\_tokens}                                                                                                                     & Token akses Google pengguna                                                                               \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+Relasi antar-koleksi MongoDB dinyatakan melalui referensi identitas (misalnya \texttt{exam\_id} dan
+\texttt{submission\_id}) dan dokumen tersemat (misalnya skor per sesi di dalam \texttt{submissions}),
+sehingga tidak digambarkan dengan diagram hubungan entitas relasional.
+
+%==============================================================
+\section{Implementasi Prototipe}
+%==============================================================
+
+Prototipe dibangun dengan teknologi pada Tabel~\ref{tab:teknologi}.
+
+% TODO: Isi versi yang dipakai.
+
+\begin{table}[htbp]
+	\centering
+	\caption{Teknologi yang digunakan}
+	\label{tab:teknologi}
+	\small
+	\begin{tabularx}{\textwidth}{p{0.3\textwidth} X}
+		\toprule
+		\textbf{Komponen}                & \textbf{Teknologi}                                                           \\
+		\midrule
+		\textit{Backend} utama           & Go (\textit{modular monolith})                                               \\
+		Layanan IRT                      & Python dengan FastAPI, NumPy, dan SciPy                                      \\
+		Layanan OCR dan AI               & Python dengan FastAPI; OCR dengan Tesseract                                  \\
+		Antrean, \textit{cache}, kunci   & Redis (asynq untuk antrean, \texttt{SETNX} untuk kunci terdistribusi)        \\
+		Basis data dokumen               & MongoDB                                                                      \\
+		Basis data relasional            & PostgreSQL (melalui Supabase)                                                \\
+		Penyebaran                       & Docker (Compose untuk pengembangan; Traefik untuk produksi)                  \\
+		Uji beban                        & k6~\cite{k6docs}                                                             \\
+		Pemantauan sumber daya           & \texttt{docker stats} atau Prometheus dan Grafana                            \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+%==============================================================
+\section{Rancangan Pengujian}
+\label{sec:pengujian}
+%==============================================================
+
+\subsection{Lingkungan Pengujian}
+
+Pengujian dilakukan pada satu server dengan spesifikasi tetap, sedangkan pembangkit beban dijalankan pada
+mesin terpisah agar tidak berebut sumber daya dengan sistem yang diuji.
+
+% TODO: Isi spesifikasi: CPU (jumlah core), RAM, penyimpanan, OS, dan jaringan untuk server dan mesin
+%       pembangkit beban. Contoh: VPS 4 vCPU dan 8 GB RAM.
+
+Data uji berupa \textit{tenant}, pengguna, dan ujian buatan (sintetis). Satu ujian berisi sejumlah soal
+tertentu (misalnya 50 soal) sehingga ukuran data jawaban sama di semua pengujian. Setiap peserta simulasi
+disebut \textit{virtual user} (VU).
+
+\subsection{Perbandingan yang Diuji}
+
+Untuk menilai manfaat rancangan, dua konfigurasi dibandingkan:
+\begin{enumerate}
+	\item \textbf{Baseline:} penyerahan ujian langsung ditulis ke basis data secara sinkron, dan perhitungan
+	      IRT dijalankan di dalam aplikasi utama.
+	\item \textbf{Usulan:} penyerahan melalui antrean asynq (Redis) dengan \textit{batching}, dan perhitungan IRT
+	      dijalankan pada layanan terpisah.
+\end{enumerate}
+
+\subsection{Skenario Pengujian}
+
+Skenario pengujian pada Tabel~\ref{tab:skenario} menjawab rumusan masalah kedua dan ketiga.
+Setiap skenario dijalankan tiga kali dan hasilnya dirata-ratakan.
+
+\begin{table}[htbp]
+	\centering
+	\caption{Skenario pengujian}
+	\label{tab:skenario}
+	\small
+	\begin{tabularx}{\textwidth}{p{0.07\textwidth} p{0.2\textwidth} X}
+		\toprule
+		\textbf{Kode} & \textbf{Skenario}    & \textbf{Deskripsi}                                                                                                                                                                   \\
+		\midrule
+		S1            & \textit{Load test}   & Jumlah VU dinaikkan bertahap (misalnya 100, 500, 1000), masing-masing ditahan beberapa menit untuk melihat performa pada beban normal.                                               \\
+		S2            & \textit{Burst test}  & Seluruh VU (1000 atau lebih) mengirim jawaban dalam jendela waktu singkat (misalnya 60 detik), meniru akhir ujian serentak.                                                          \\
+		S3            & \textit{Stress test} & Beban dinaikkan terus (misalnya kelipatan 500 VU) sampai latensi atau galat melewati batas, untuk menemukan titik jenuh sistem.                                                      \\
+		S4            & Simulasi pelanggaran & Sebagian VU mengirim laporan pelanggaran ujian secara beruntun bersamaan dengan penyerahan jawaban.                                                                                  \\
+		S5            & Uji ketahanan        & Saat \textit{burst}, \textit{worker}, layanan IRT, atau Redis dimatikan sementara, lalu dihidupkan kembali. Data yang tersimpan dibandingkan dengan jumlah penyerahan yang diterima. \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+\subsection{Variabel dan Metrik}
+
+Variabel bebas pada penelitian ini adalah jumlah \textit{virtual user} dan konfigurasi arsitektur
+(\textit{baseline} atau usulan). Variabel terikat dan cara pengukurannya dirangkum pada
+Tabel~\ref{tab:metrik}.
+
+\begin{table}[htbp]
+	\centering
+	\caption{Metrik pengujian}
+	\label{tab:metrik}
+	\small
+	\begin{tabularx}{\textwidth}{p{0.22\textwidth} X p{0.22\textwidth}}
+		\toprule
+		\textbf{Metrik}     & \textbf{Definisi}                                                                & \textbf{Alat ukur}                       \\
+		\midrule
+		\textit{Throughput} & Jumlah permintaan berhasil per detik                                             & k6                                       \\
+		Latensi             & Waktu respons; rata-rata, p50, p95, dan p99~\cite{dean2013tail}                  & k6                                       \\
+		Tingkat galat       & Persentase permintaan gagal                                                      & k6                                       \\
+		CPU dan RAM         & Penggunaan sumber daya tiap komponen                                             & \texttt{docker stats} atau Prometheus    \\
+		\textit{Queue lag}  & Jumlah tugas yang menunggu di antrean dan waktu hingga antrean kosong           & Redis (asynq Inspector)                  \\
+		Integritas data     & Jumlah data tersimpan dibandingkan jumlah penyerahan diterima; jumlah data ganda & Kueri MongoDB dan SQL                    \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
+
+\subsection{Teknik Analisis Data}
+
+Data hasil pengujian dianalisis secara deskriptif dan disajikan dalam tabel dan grafik, dengan langkah berikut:
+\begin{enumerate}
+	\item Menghitung rata-rata dan simpangan baku dari tiga kali pengulangan untuk setiap metrik.
+	\item Membandingkan konfigurasi \textit{baseline} dan usulan pada setiap skenario, dalam persentase
+	      perubahan \textit{throughput} dan latensi.
+	\item Menentukan titik jenuh sistem dari skenario S3, yaitu jumlah VU tertinggi sebelum latensi p95
+	      melebihi target atau tingkat galat melebihi 1\%, serta komponen yang pertama kali mencapai batas
+	      (CPU, RAM, Redis, atau basis data)~\cite{jain1991}.
+	\item Memeriksa integritas data pada S2 dan S5: data hilang dan data ganda harus nol.
+	\item Mengukur waktu perhitungan IRT terhadap jumlah peserta dan jumlah soal, lalu membandingkannya dengan
+	      kompleksitas teoretis pada Bab II.
+\end{enumerate}
+
+\subsection{Kriteria Keberhasilan}
+
+Rancangan dinyatakan berhasil apabila memenuhi target pada Tabel~\ref{tab:kebutuhan-nf} pada skenario S2
+(1000 peserta serentak), tidak ada data hilang atau ganda pada S2 dan S5, dan konfigurasi usulan menunjukkan
+performa yang lebih baik daripada \textit{baseline} pada skenario yang sama.

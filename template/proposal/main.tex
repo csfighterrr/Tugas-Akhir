@@ -25,6 +25,8 @@
 % Packages
 %------------------------------------------------------------
 \usepackage[utf8]{inputenc}
+\usepackage{booktabs}
+\usepackage{tabularx, array}
 \usepackage{graphicx}
 \graphicspath{{figures/}}
 \usepackage{amsmath}
@@ -36,9 +38,12 @@
 \usepackage{float}
 \usepackage{listings}
 \usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric,shapes.multipart,fit,backgrounds,calc,decorations.pathreplacing,babel}
 \usepackage{hyperref}
 \usepackage{url}
 \usepackage{enumitem}
+
 
 % Code listing style
 \lstset{
@@ -92,23 +97,23 @@
 \abstractind
 % Intisari dalam Bahasa Indonesia (150-250 kata)
 
-Indonesia memiliki lebih dari 316 ribu sekolah yang terkoneksi internet\cite{indonesiabaikRibuSekolah}. Dari seluruh sekolah tersebut,
+Indonesia memiliki lebih dari 316 ribu sekolah yang terkoneksi internet \cite{indonesiabaikRibuSekolah}. Dari seluruh sekolah tersebut,
 seluruhnya diwajibkan untuk mengikuti Tes Kemampuan Akademik (TKA) yang berskala nasional dan dilakukan
-menggunakan sarana komputer atau \emph{Computer-Based Testing} (CBT). Hal ini menimbulkan kebutuhan akan 
-kegiatan persiapan ujian TKA bagi tiap sekolah. Kegiatan persiapan ujian TKA harus mensimulasikan kondisi 
+menggunakan sarana komputer atau \emph{Computer-Based Testing} (CBT). Hal ini menimbulkan kebutuhan akan
+kegiatan persiapan ujian TKA bagi tiap sekolah. Kegiatan persiapan ujian TKA harus mensimulasikan kondisi
 ujian TKA yang sesungguhnya, hal ini termasuk akan penggunaan software ujian daring yang mirip.
 
-Platform persiapan ujian daring (Computer-Based Testing/CBT) saat ini menghadapi sejumlah tantangan utama untuk digunakan 
-sebagai software persiapan atau simulasi bagi institusi. tiga tantangan utama tersebut yaitu integritas ujian dari kecurangan 
-peserta, ketersediaan algoritma penilaian IRT pada software dan kapasitas software untuk menampung dan mengelola data 
-\emph{concurrent} submision dalam jumlah besar atau lebih dari 1000 request per detik. Jumlah data sangat penting bagi 
-institusi karena keakuratan parameter IRT sangat bergantung pada jumlah data yang tersedia. 
+Platform persiapan ujian daring (Computer-Based Testing/CBT) saat ini menghadapi sejumlah tantangan utama untuk digunakan
+sebagai software persiapan atau simulasi bagi institusi. tiga tantangan utama tersebut yaitu integritas ujian dari kecurangan
+peserta, ketersediaan algoritma penilaian IRT pada software dan kapasitas software untuk menampung dan mengelola data
+\emph{concurrent} submision dalam jumlah besar atau lebih dari 1000 request per detik. Jumlah data sangat penting bagi
+institusi karena keakuratan parameter IRT sangat bergantung pada jumlah data yang tersedia.
 Penyimpangan statistik dari jumlah data yang tersedia akan mempengaruhi keakuratan parameter IRT sehingga menyebabkan
-penurunan akurasi skor atau deviasi skor tryout terhadap ujian sebenarnya dan mempersulit institusi untuk 
+penurunan akurasi skor atau deviasi skor tryout terhadap ujian sebenarnya dan mempersulit institusi untuk
 menilai dan mempersiapkan siswa.
 
-Penelitian ini bertujuan merancang dan mengimplementasikan arsitektur SAAS multi-tenant bagi lebih dari satu institusi 
-sebagai platform simulasi ujian daring berbasiskan IRT dengan kemampuan deteksi kecurangan untuk lebih dari 1000 
+Penelitian ini bertujuan merancang dan mengimplementasikan arsitektur SAAS multi-tenant bagi lebih dari satu institusi
+sebagai platform simulasi ujian daring berbasiskan IRT dengan kemampuan deteksi kecurangan untuk lebih dari 1000
 peserta ujian konkurren. Sistem anti-kecurangan akan menerapkan deteksi berbasis perilaku (perpindahan tab,
 keluar dari \emph{fullscreen}, deteksi \emph{restart}, dan berbagai deteksi berbasis perilaku lainnya)
 
@@ -133,9 +138,9 @@ Kata kunci: sistem ujian daring, Computer-Based Testing (CBT), Item Response The
 % Chapters
 %------------------------------------------------------------
 \include{chapters/bab1-pendahuluan}
-%\include{chapters/bab2-penelitian-terkait}
-%\include{chapters/bab3-metodologi}
-%\include{chapters/bab4-jadwal-penelitian}
+\include{chapters/bab2-penelitian-terkait}
+\include{chapters/bab3-metodologi}
+\include{chapters/bab4-jadwal-penelitian}
 
 %------------------------------------------------------------
 % Bibliography

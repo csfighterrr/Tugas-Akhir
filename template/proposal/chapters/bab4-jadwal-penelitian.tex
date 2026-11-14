@@ -1,92 +1,125 @@
 \chapter{JADWAL PENELITIAN}
 
-Penelitian ini direncanakan berlangsung selama \textbf{4 bulan} dengan fokus pada perancangan, implementasi, pengujian, dan dokumentasi arsitektur perangkat lunak Anycademy. Jadwal disusun berdasarkan alur rekayasa perangkat lunak yang dijelaskan pada Bab III.
+Penelitian ini direncanakan berlangsung selama \textbf{5 bulan}, dari \textbf{Januari hingga Mei 2027}, dengan
+fokus pada perancangan, implementasi prototipe, pengujian beban, dan penulisan laporan tugas akhir. Jadwal
+disusun berdasarkan tahapan penelitian yang dijelaskan pada Bab III.
 
 \section{Ringkasan Fase}
 
 \begin{enumerate}
-	\item \textbf{Fase 1 --- Perancangan Arsitektur (Bulan 1):} Analisis kebutuhan sistem, perancangan topologi arsitektur (\textit{modular monolith} + \textit{microservices}), perancangan skema basis data (PostgreSQL, MongoDB, Redis), dan perancangan API endpoints.
+	\item \textbf{Fase 1 --- Studi Literatur dan Analisis Kebutuhan (Januari 2027):} Mempelajari CBT, IRT, arsitektur
+	      \textit{modular monolith}, antrean pesan, serta pengujian performa, lalu menentukan kebutuhan fungsional dan
+	      non-fungsional sistem.
 
-	\item \textbf{Fase 2 --- Implementasi (Bulan 1--3):} Pengembangan backend (Go/Gin), \textit{microservices} (Python FastAPI: IRT + AI), frontend (React/Vite), integrasi Redis/Asynq \textit{message queue}, implementasi \textit{multi-platform anti-cheat}, dan \textit{deployment} via Docker Compose.
+	\item \textbf{Fase 2 --- Perancangan (Januari--Februari 2027):} Merancang topologi sistem, alur penyerahan ujian,
+	      skema basis data ganda (PostgreSQL dan MongoDB), serta skenario pengujian S1--S5.
 
-	\item \textbf{Fase 3 --- Pengujian (Bulan 3--4):} \textit{Load} dan \textit{stress testing} dengan K6, pengujian efektivitas anti-kecurangan pada tiga platform, pengujian usabilitas antarmuka dengan \textit{System Usability Scale} (SUS), dan evaluasi performa \textit{pipeline} IRT.
+	\item \textbf{Fase 3 --- Implementasi Prototipe (Februari--Maret 2027):} Membangun modul autentikasi, manajemen
+	      ujian, \textit{pipeline} penyerahan ujian melalui antrean asynq (Redis) dengan \textit{batching}, dan
+	      integrasi layanan IRT, serta menyiapkan konfigurasi \textit{baseline} dan usulan.
 
-	\item \textbf{Fase 4 --- Dokumentasi \& Pelaporan (Bulan 3--4):} Penulisan dokumentasi teknis, analisis hasil pengujian, penyusunan laporan tugas akhir, dan finalisasi naskah.
+	\item \textbf{Fase 4 --- Pengujian (Maret--April 2027):} Menjalankan \textit{load test}, \textit{burst test}, dan
+	      \textit{stress test} dengan K6, simulasi pelanggaran ujian, serta uji ketahanan saat komponen dimatikan dan
+	      dihidupkan kembali.
+
+	\item \textbf{Fase 5 --- Analisis dan Penulisan (April--Mei 2027):} Menganalisis data pengujian, menentukan batas
+	      performa sistem, serta menyusun Bab IV, Bab V, dan naskah tugas akhir secara utuh.
 \end{enumerate}
 
 \section{Gantt Chart}
 
-\begin{table}[H]
-	\centering
-	\caption{Jadwal Penelitian Anycademy --- 4 Bulan}
-	\begin{tabular}{|l|c|c|c|c|}
-		\hline
-		\multirow{2}{*}{\textbf{Kegiatan}}     & \multicolumn{4}{c|}{\textbf{Bulan}}                                        \\
-		\cline{2-5}
-		                                       & \textbf{1}                          & \textbf{2} & \textbf{3} & \textbf{4} \\
-		\hline
-		\multicolumn{5}{|c|}{\textbf{Fase 1: Perancangan}}                                                                  \\
-		\hline
-		Studi literatur \& analisis kebutuhan  & $\bullet$                           &            &            &            \\
-		\hline
-		Perancangan arsitektur sistem          & $\bullet$                           &            &            &            \\
-		\hline
-		Perancangan skema basis data           & $\bullet$                           &            &            &            \\
-		\hline
-		Perancangan API endpoints              & $\bullet$                           & $\bullet$  &            &            \\
-		\hline
-		\hline
-		\multicolumn{5}{|c|}{\textbf{Fase 2: Implementasi}}                                                                 \\
-		\hline
-		Pengembangan backend (Go/Gin)          & $\bullet$                           & $\bullet$  & $\bullet$  &            \\
-		\hline
-		Pengembangan IRT Service (Python)      & $\bullet$                           & $\bullet$  &            &            \\
-		\hline
-		Pengembangan AI Service (Python)       & $\bullet$                           & $\bullet$  &            &            \\
-		\hline
-		Pengembangan frontend (React/Vite)     & $\bullet$                           & $\bullet$  & $\bullet$  &            \\
-		\hline
-		Integrasi Redis/Asynq queue            &                                     & $\bullet$  & $\bullet$  &            \\
-		\hline
-		Implementasi multi-platform anti-cheat &                                     & $\bullet$  & $\bullet$  &            \\
-		\hline
-		Deployment Docker Compose              &                                     & $\bullet$  & $\bullet$  &            \\
-		\hline
-		\hline
-		\multicolumn{5}{|c|}{\textbf{Fase 3: Pengujian}}                                                                    \\
-		\hline
-		Load \& stress testing (K6)            &                                     &            & $\bullet$  & $\bullet$  \\
-		\hline
-		Pengujian efektivitas anti-cheat       &                                     &            & $\bullet$  & $\bullet$  \\
-		\hline
-		Pengujian usabilitas (SUS)             &                                     &            &            & $\bullet$  \\
-		\hline
-		Evaluasi performa IRT pipeline         &                                     &            & $\bullet$  &            \\
-		\hline
-		\hline
-		\multicolumn{5}{|c|}{\textbf{Fase 4: Dokumentasi \& Pelaporan}}                                                     \\
-		\hline
-		Penulisan dokumentasi teknis           &                                     & $\bullet$  & $\bullet$  & $\bullet$  \\
-		\hline
-		Analisis hasil pengujian               &                                     &            & $\bullet$  & $\bullet$  \\
-		\hline
-		Penyusunan laporan TA                  &                                     &            & $\bullet$  & $\bullet$  \\
-		\hline
-		Finalisasi naskah                      &                                     &            &            & $\bullet$  \\
-		\hline
-	\end{tabular}
-\end{table}
+\definecolor{fasesatu}{HTML}{3B82C4}
+\definecolor{fasedua}{HTML}{3C9D5D}
+\definecolor{fasetiga}{HTML}{E68A2E}
+\definecolor{fasempat}{HTML}{C8443C}
+\definecolor{faselima}{HTML}{7E57C2}
 
-\noindent \textbf{Keterangan:} $\bullet$ = Kegiatan dilaksanakan pada bulan tersebut.
+% Gantt chart digambar dengan TikZ: satu baris per kegiatan, satu kolom per bulan.
+% Argumen \gtask: baris, label kegiatan, bulan mulai, bulan selesai, warna fase.
+\newcommand{\gtask}[5]{%
+	\node[anchor=east, font=\footnotesize] at (-0.12,-#1) {#2};
+	\fill[#5, rounded corners=1pt] (#3-1+0.05,-#1-0.28) rectangle (#4-0.05,-#1+0.28);
+}
+\newcommand{\gfase}[3]{%
+	\node[anchor=east, font=\footnotesize\bfseries, text=#3] at (-0.12,-#1) {#2};
+}
+
+\begin{figure}[htbp]
+	\centering
+	\resizebox{\linewidth}{!}{%
+		\begin{tikzpicture}[x=1.9cm, y=0.5cm]
+			% Header bulan dan garis bantu vertikal
+			\foreach \x/\bulan in {0/Januari, 1/Februari, 2/Maret, 3/April, 4/Mei}{
+					\node[font=\footnotesize\bfseries] at (\x+0.5,0.9) {\bulan};
+				}
+			\foreach \x in {0,1,2,3,4,5}{
+					\draw[black!25] (\x,0.5) -- (\x,-24.5);
+				}
+
+			% Fase 1
+			\gfase{1}{Fase 1: Studi Literatur dan Analisis Kebutuhan}{fasesatu}
+			\gtask{2}{Studi literatur (Bab II)}{1}{1}{fasesatu!80}
+			\gtask{3}{Analisis kebutuhan fungsional dan non-fungsional}{1}{1}{fasesatu!80}
+
+			% Fase 2
+			\gfase{4}{Fase 2: Perancangan}{fasedua}
+			\gtask{5}{Perancangan topologi dan alur integrasi modul}{1}{2}{fasedua!80}
+			\gtask{6}{Perancangan skema basis data (PostgreSQL, MongoDB)}{1}{2}{fasedua!80}
+			\gtask{7}{Perancangan skenario pengujian S1--S5}{2}{2}{fasedua!80}
+
+			% Fase 3
+			\gfase{8}{Fase 3: Implementasi Prototipe}{fasetiga}
+			\gtask{9}{Modul autentikasi dan manajemen ujian}{2}{3}{fasetiga!80}
+			\gtask{10}{\textit{Pipeline} penyerahan (asynq, \textit{batching})}{2}{3}{fasetiga!80}
+			\gtask{11}{Integrasi layanan IRT}{2}{3}{fasetiga!80}
+			\gtask{12}{Konfigurasi \textit{baseline} dan usulan}{3}{3}{fasetiga!80}
+
+			% Fase 4
+			\gfase{13}{Fase 4: Pengujian}{fasempat}
+			\gtask{14}{Uji pendahuluan dan kalibrasi lingkungan}{3}{3}{fasempat!80}
+			\gtask{15}{\textit{Load test} dan \textit{burst test} (S1, S2)}{3}{4}{fasempat!80}
+			\gtask{16}{\textit{Stress test} (S3)}{4}{4}{fasempat!80}
+			\gtask{17}{Simulasi pelanggaran ujian (S4)}{4}{4}{fasempat!80}
+			\gtask{18}{Uji ketahanan (S5)}{4}{4}{fasempat!80}
+
+			% Fase 5
+			\gfase{19}{Fase 5: Analisis dan Penulisan}{faselima}
+			\gtask{20}{Penulisan Bab I--III (revisi proposal)}{1}{2}{faselima!80}
+			\gtask{21}{Analisis data pengujian}{4}{5}{faselima!80}
+			\gtask{22}{Penulisan Bab IV (hasil dan pembahasan)}{4}{5}{faselima!80}
+			\gtask{23}{Penulisan Bab V dan finalisasi naskah}{5}{5}{faselima!80}
+
+			% Milestone akhir setiap bulan
+			\node[anchor=east, font=\footnotesize\bfseries] at (-0.12,-25) {Milestone};
+			\foreach \x in {1,2,3,4,5}{
+					\node[diamond, fill=black, inner sep=2.5pt] at (\x,-25) {};
+				}
+		\end{tikzpicture}%
+	}
+	\caption{Gantt chart penelitian Anycademy, Januari--Mei 2027}
+	\label{fig:gantt}
+\end{figure}
+
+\noindent \textbf{Keterangan:} setiap warna menunjukkan satu fase penelitian, dan belah ketupat hitam menandai
+milestone akhir bulan.
 
 \section{Milestone Kritis}
 
 \begin{itemize}
-	\item \textbf{Akhir Bulan 1:} Desain arsitektur dan skema basis data selesai. Backend \textit{core} (auth, exam CRUD) berfungsi di lingkungan lokal.
+	\item \textbf{Akhir Januari 2027:} Studi literatur dan analisis kebutuhan selesai. Topologi dan skema basis data
+	      ganda sudah dirancang.
 
-	\item \textbf{Akhir Bulan 2:} Backend dan frontend terintegrasi penuh. IRT Service dan AI Service berfungsi. Sistem anti-cheat (\textit{KIOSK mode}, \textit{tamper detection}) terimplementasi pada web dan Android.
+	\item \textbf{Akhir Februari 2027:} Skenario pengujian S1--S5 ditetapkan. Modul autentikasi, manajemen ujian,
+	      dan \textit{pipeline} penyerahan berjalan di lingkungan lokal.
 
-	\item \textbf{Akhir Bulan 3:} Seluruh fitur terimplementasi. Pengujian beban dengan K6 dan pengujian efektivitas anti-cheat selesai. Hasil pengujian terdokumentasi.
+	\item \textbf{Akhir Maret 2027:} Konfigurasi \textit{baseline} dan usulan lengkap serta dapat dijalankan di server
+	      uji. Uji pendahuluan selesai dan lingkungan pengujian terkalibrasi.
 
-	\item \textbf{Akhir Bulan 4:} Laporan tugas akhir selesai, termasuk analisis hasil pengujian, kesimpulan, dan saran pengembangan. Naskah siap diserahkan.
+	\item \textbf{Akhir April 2027:} Skenario S1--S5 selesai dijalankan sebanyak tiga kali per skenario. Data
+	      pengujian terkumpul dan dianalisis.
+
+	\item \textbf{Akhir Mei 2027:} Naskah tugas akhir (Bab I--V) selesai dan siap diserahkan.
 \end{itemize}
+
+\noindent Pengujian dimulai pada Maret 2027 agar tersedia waktu sekitar satu bulan untuk memperbaiki sistem apabila
+hasil uji pendahuluan belum memenuhi target pada Tabel~\ref{tab:kebutuhan-nf} Bab III.
