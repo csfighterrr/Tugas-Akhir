@@ -407,7 +407,7 @@ Tabel~\ref{tab:metrik}.
 		\textbf{Metrik}     & \textbf{Definisi}                                                                & \textbf{Alat ukur}                       \\
 		\midrule
 		\textit{Throughput} & Jumlah permintaan berhasil per detik                                             & k6                                       \\
-		Latensi             & Waktu respons; rata-rata, p50, p95, dan p99~\cite{dean2013tail}                  & k6                                       \\
+		Latensi             & Waktu respons; rata-rata, p50, p95, dan p99                                      & k6                                       \\
 		Tingkat galat       & Persentase permintaan gagal                                                      & k6                                       \\
 		CPU dan RAM         & Penggunaan sumber daya tiap komponen                                             & \texttt{docker stats} atau Prometheus    \\
 		\textit{Queue lag}  & Jumlah tugas yang menunggu di antrean dan waktu hingga antrean kosong           & Redis (asynq Inspector)                  \\
@@ -425,7 +425,7 @@ Data hasil pengujian dianalisis secara deskriptif dan disajikan dalam tabel dan 
 	      perubahan \textit{throughput} dan latensi.
 	\item Menentukan titik jenuh sistem dari skenario S3, yaitu jumlah VU tertinggi sebelum latensi p95
 	      melebihi target atau tingkat galat melebihi 1\%, serta komponen yang pertama kali mencapai batas
-	      (CPU, RAM, Redis, atau basis data)~\cite{jain1991}.
+	      (CPU, RAM, Redis, atau basis data).
 	\item Memeriksa integritas data pada S2 dan S5: data hilang dan data ganda harus nol.
 	\item Mengukur waktu perhitungan IRT terhadap jumlah peserta dan jumlah soal, lalu membandingkannya dengan
 	      kompleksitas teoretis pada Bab II.

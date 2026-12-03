@@ -2,31 +2,42 @@
 
 
 % TODO: Verifikasi isi tabel terhadap sumber asli.
-% TODO: Tambahkan 2--3 jurnal lokal (SINTA) tentang CBT atau sistem ujian daring.
 
 %==============================================================
 \section{Penelitian Terdahulu}
 %==============================================================
 
 Penelitian mengenai arsitektur perangkat lunak untuk sistem web berskala besar telah banyak membandingkan
-arsitektur \emph{monolithic} dengan layanan \emph{micro-service}. Villamizar dkk.~\cite{villamizar2015} membandingkan
-keduanya saat dipasang di \textit{cloud} dan menunjukkan bahwa layanan mikro dapat menjadi pilihan yang lebih efisien dari
-sisi biaya infrastruktur untuk aplikasi yang membutuhkan skalabilitas. Blinowski dkk.~\cite{blinowski2022}
+arsitektur \emph{monolithic} dengan layanan \emph{micro-service}. Blinowski dkk.~\cite{blinowski2022}
 menguji performa kedua arsitektur pada beban yang berbeda-beda. Hasilnya, monolit lebih efisien pada beban
-rendah, sedangkan layanan mikro lebih unggul ketika beban meningkat. Kedua penelitian tersebut bersifat umum
-dan tidak membahas perhitungan numerik berat seperti IRT maupun pola gabungan \textit{modular monolith}
-dengan satu layanan mikro khusus.
+rendah, sedangkan layanan mikro lebih unggul ketika beban meningkat. Dirgantara dkk.~\cite{dirgantara2024docker}
+membandingkan kedua arsitektur yang dijalankan dengan Docker dan menemukan bahwa layanan mikro dengan
+\textit{API gateway} lebih unggul, sedangkan tanpa Docker dan \textit{API gateway} monolit justru lebih baik.
+Marieska dkk.~\cite{marieska2025performance} menguji prototipe sistem tiket daring pada volume transaksi
+tinggi; layanan mikro menghasilkan waktu respons 36\% lebih cepat dan galat 71\% lebih sedikit, tetapi
+performanya turun tajam ketika penggunaan CPU melebihi 90\%. Faustino dkk.~\cite{faustino2022stepwise}
+memakai \textit{modular monolith} sebagai tahap antara dalam migrasi monolit ke layanan mikro dan mengukur
+performa serta upaya migrasi pada setiap tahap. Penelitian-penelitian tersebut bersifat umum dan tidak
+membahas perhitungan numerik berat seperti IRT maupun pola gabungan \textit{modular monolith} dengan satu
+layanan mikro khusus.
 
-Pada sisi SaaS, Bezemer dan Zaidman~\cite{bezemer2010multitenant} membahas bahwa satu aplikasi yang melayani
-banyak pelanggan (\textit{multi-tenant}) menekan biaya operasional, tetapi menimbulkan tantangan dalam
-pemeliharaan dan penyesuaian fitur tiap pelanggan. Penelitian tersebut belum mengukur perilaku sistem saat
-banyak pengguna mengakses secara bersamaan.
+Pada sisi \textit{multi-tenant}, Jin dkk.~\cite{jin2024curator} membandingkan pemakaian satu indeks bersama
+untuk semua \textit{tenant} dengan indeks terpisah per \textit{tenant}: indeks per \textit{tenant} unggul
+dalam performa pencarian, sedangkan indeks bersama lebih hemat memori. Di Bartolo dkk.~\cite{dibartolo2026argos}
+merancang arsitektur SaaS \textit{multi-tenant} dengan isolasi antar-\textit{tenant} pada lapisan kendalinya.
+Kedua penelitian tersebut bukan pada ranah ujian daring dan tidak mengukur beban penyerahan ujian serentak.
 
-Terkait penanganan lonjakan beban, \emph{message queue} telah lama dikenal sebagai penyangga yang memisahkan
-penerimaan permintaan dari pemrosesannya~\cite{hohpe2003,kleppmann2017}. Dalam hal pengukuran, Dean dan
-Barroso~\cite{dean2013tail} menunjukkan bahwa respons yang lambat pada sebagian kecil permintaan dapat sangat
-memengaruhi pengalaman pengguna, sehingga latensi perlu dilihat melalui percentil dan tidak hanya rata-rata.
-Teori-teori ini umum dan belum diterapkan pada studi kasus platform CBT dengan penyerahan ujian serentak.
+Terkait penanganan lonjakan beban, Maharjan dkk.~\cite{maharjan2023benchmarking} membandingkan Redis,
+ActiveMQ Artemis, RabbitMQ, dan Apache Kafka sebagai \emph{message queue}. Redis memberikan latensi terbaik,
+sedangkan Kafka memberikan \textit{throughput} terbaik. Hasil ini bersifat umum dan belum diterapkan pada
+studi kasus platform CBT dengan penyerahan ujian serentak.
+
+Pada ranah CBT, Anang dkk.~\cite{anang2022improvement} memperbaiki sistem ujian berbasis TCExam yang mengalami
+penurunan performa ketika diakses banyak peserta secara bersamaan, dengan peningkatan performa hingga 56\%
+pada lingkungan simulasi. Linhuber dkk.~\cite{linhuber2023constructive} mengembangkan mode ujian pada platform
+\textit{open-source} Artemis yang dilengkapi mekanisme anti-kecurangan dan penilaian otomatis, serta telah
+dipakai pada lebih dari 50 ujian, termasuk studi kasus dengan 1.700 mahasiswa. Kedua sistem tersebut tidak
+menerapkan penilaian berbasis IRT.
 
 Dari uraian tersebut, belum ditemukan penelitian yang menggabungkan arsitektur \textit{modular monolith},
 layanan mikro IRT, \textit{pipeline} antrean, dan pengujian beban pada platform ujian multi-\textit{tenant}.
@@ -41,17 +52,33 @@ Ringkasan penelitian terdahulu disajikan pada Tabel~\ref{tab:penelitian-terdahul
 		\toprule
 		\textbf{Penelitian}                                                                                              & \textbf{Hasil} & \textbf{Perbedaan dengan penelitian ini} \\
 		\midrule
-		Villamizar dkk.~\cite{villamizar2015}                                                                            &
-		Membandingkan arsitektur monolit dan layanan mikro pada aplikasi web di \textit{cloud}.                          &
-		Tidak membahas komputasi IRT dan penyerahan ujian serentak.                                                                                                                  \\
-		\addlinespace
 		Blinowski dkk.~\cite{blinowski2022}                                                                              &
 		Menguji performa monolit dan layanan mikro; layanan mikro lebih baik pada beban tinggi.                          &
 		Bersifat umum, bukan untuk platform ujian daring.                                                                                                                            \\
 		\addlinespace
-		Bezemer dan Zaidman~\cite{bezemer2010multitenant}                                                                &
-		Membahas tantangan aplikasi SaaS \textit{multi-tenant}.                                                          &
-		Tidak mengukur \textit{throughput} dan latensi.                                                                                                                              \\
+		Dirgantara dkk.~\cite{dirgantara2024docker}                                                                      &
+		Membandingkan monolit dan layanan mikro berbasis Docker; layanan mikro unggul bila memakai \textit{API gateway}. &
+		Tidak membahas komputasi IRT dan penyerahan ujian serentak.                                                                                                                  \\
+		\addlinespace
+		Marieska dkk.~\cite{marieska2025performance}                                                                     &
+		Pada transaksi bervolume tinggi, layanan mikro 36\% lebih cepat dan galatnya 71\% lebih sedikit.                 &
+		Studi kasus sistem tiket, bukan platform ujian daring.                                                                                                                       \\
+		\addlinespace
+		Faustino dkk.~\cite{faustino2022stepwise}                                                                        &
+		Migrasi bertahap dari monolit ke layanan mikro melalui \textit{modular monolith}.                                &
+		Fokus pada upaya migrasi, bukan pada lonjakan beban.                                                                                                                         \\
+		\addlinespace
+		Maharjan dkk.~\cite{maharjan2023benchmarking}                                                                    &
+		Membandingkan empat \textit{message queue}; Redis memiliki latensi terbaik.                                      &
+		Tidak diterapkan pada sistem ujian.                                                                                                                                          \\
+		\addlinespace
+		Anang dkk.~\cite{anang2022improvement}                                                                           &
+		Perbaikan CBT berbasis TCExam untuk banyak pengguna serentak; performa naik hingga 56\%.                         &
+		Tidak memakai penilaian IRT dan arsitektur \textit{multi-tenant}.                                                                                                            \\
+		\addlinespace
+		Linhuber dkk.~\cite{linhuber2023constructive}                                                                    &
+		Mode ujian Artemis dengan anti-kecurangan; dipakai pada lebih dari 50 ujian.                                     &
+		Tidak memakai penilaian IRT dan tidak mengukur batas performa.                                                                                                               \\
 		\addlinespace
 		\textbf{Penelitian ini}                                                                                          &
 		\textit{Modular monolith} (Go) dan layanan IRT (Python), antrean Redis, serta uji beban lebih dari 1000 peserta. &
@@ -62,15 +89,21 @@ Ringkasan penelitian terdahulu disajikan pada Tabel~\ref{tab:penelitian-terdahul
 
 \section{\textit{Computer-Based Testing} (CBT)}
 
-CBT adalah ujian yang soal, pengerjaan, dan penilaiannya dilakukan memakai komputer~\cite{wainer2000cat}.
+CBT adalah ujian yang soal, pengerjaan, dan penilaiannya dilakukan memakai komputer~\cite{linhuber2023constructive}.
 Keuntungannya antara lain penilaian otomatis, soal yang dapat diacak, dan hasil yang cepat diperoleh.
 Pada ujian serentak seperti TKA, banyak peserta menekan tombol \textit{submit} hampir bersamaan di akhir
-waktu ujian. Akibatnya server menerima lonjakan permintaan dalam waktu singkat (\textit{burst traffic}).
+waktu ujian. Akibatnya server menerima lonjakan permintaan dalam waktu singkat (\textit{burst traffic}),
+yang dapat menurunkan performa sistem CBT bila tidak ditangani~\cite{anang2022improvement}.
+
+Integritas ujian juga menjadi tantangan pada CBT. Noorbehbahani dkk.~\cite{noorbehbahani2022cheating} meninjau
+58 publikasi mengenai kecurangan pada ujian daring beserta cara deteksi dan pencegahannya, sedangkan
+Muratuly dkk.~\cite{muratuly2022proctor} memetakan pola pelanggaran selama ujian jarak jauh untuk membantu
+pengawas ujian.
 
 \section{\textit{Item Response Theory} (IRT)}
 
 IRT adalah metode penilaian yang memperhitungkan karakteristik tiap soal, sehingga skor peserta tidak hanya
-bergantung pada jumlah jawaban benar~\cite{embretson2000}. Pada model tiga parameter (3PL), peluang peserta
+bergantung pada jumlah jawaban benar seperti pada teori tes klasik~\cite{yagci2023cat}. Pada model tiga parameter (3PL), peluang peserta
 dengan kemampuan $\theta$ menjawab soal $i$ dengan benar adalah:
 \begin{equation}
 	P_i(\theta) = c_i + (1 - c_i)\,\frac{1}{1 + e^{-a_i(\theta - b_i)}}
@@ -78,22 +111,26 @@ dengan kemampuan $\theta$ menjawab soal $i$ dengan benar adalah:
 dengan $a_i$ daya beda soal, $b_i$ tingkat kesulitan soal, dan $c_i$ peluang menebak.
 
 Penghitungan IRT terdiri dari dua tahap: (1) kalibrasi parameter soal dari data jawaban seluruh peserta, dan
-(2) estimasi kemampuan $\theta$ setiap peserta~\cite{baker2004}. Keduanya memerlukan perhitungan iteratif dan
-semakin berat seiring bertambahnya jumlah peserta dan soal. Oleh karena itu, perhitungan IRT dipisahkan
+(2) estimasi kemampuan $\theta$ setiap peserta. Keduanya memerlukan perhitungan iteratif dan
+semakin berat seiring bertambahnya jumlah peserta dan soal. Beratnya komputasi ini mendorong penelitian
+seperti Keurulainen dkk.~\cite{keurulainen2023amortised}, yang memakai \textit{amortised inference} agar
+pemilihan soal dan estimasi pada IRT dapat berjalan mendekati waktu nyata. Oleh karena itu, perhitungan IRT dipisahkan
 menjadi layanan tersendiri pada penelitian ini. Sesuai batasan masalah, yang diukur hanyalah performa
 komputasinya, bukan ketepatan psikometriknya.
 
 \section{\textit{Software as a Service} dan \textit{Multi-Tenancy}}
 
 \textit{Software as a Service} (SaaS) adalah perangkat lunak yang disediakan melalui internet dan digunakan
-bersama oleh banyak pelanggan~\cite{chong2006}. Pelanggan tersebut disebut \textit{tenant}; pada penelitian
-ini berupa sekolah atau bimbingan belajar. Data antar-\textit{tenant} harus terpisah, dan ada tiga cara
-memisahkannya di basis data~\cite{chong2006}:
+bersama oleh banyak pelanggan. Pelanggan tersebut disebut \textit{tenant}; pada penelitian
+ini berupa sekolah atau bimbingan belajar. Data antar-\textit{tenant} harus terisolasi~\cite{dibartolo2026argos}.
+Secara umum, pemisahan dilakukan dengan sumber daya terpisah per \textit{tenant} atau sumber daya bersama
+yang diberi penanda \textit{tenant}~\cite{jin2024curator}. Pada basis data relasional, hal ini diwujudkan
+dalam tiga cara:
 \begin{enumerate}
 	\item satu \textit{database} untuk tiap \textit{tenant};
 	\item satu \textit{schema} untuk tiap \textit{tenant} dalam satu \textit{database};
 	\item satu \textit{schema} bersama, dengan kolom \texttt{tenant\_id} pada setiap tabel
-	      (\textit{row-level}), yang dapat dibantu fitur \textit{Row-Level Security} PostgreSQL~\cite{postgresrls}.
+	      (\textit{row-level}), yang dapat dibantu fitur \textit{Row-Level Security} PostgreSQL~\cite{postgresql17docs}.
 \end{enumerate}
 Penelitian ini hanya memakai pemisahan logis pada row-level sesuai batasan masalah.
 
@@ -101,19 +138,24 @@ Penelitian ini hanya memakai pemisahan logis pada row-level sesuai batasan masal
 
 Pada arsitektur \textbf{monolit}, seluruh fitur berada dalam satu aplikasi yang dijalankan sekaligus.
 Pada arsitektur \textbf{layanan mikro}, aplikasi dipecah menjadi beberapa layanan kecil yang berjalan
-terpisah dan saling berkomunikasi lewat jaringan~\cite{lewis2014,newman2021}. Layanan mikro mudah
-diskalakan per bagian, tetapi lebih rumit untuk dikelola~\cite{blinowski2022}.
+terpisah dan saling berkomunikasi lewat jaringan~\cite{desina2023evaluating}. Layanan mikro mudah
+diskalakan per bagian, tetapi lebih rumit untuk dikelola~\cite{blinowski2022}. Pada beban rendah, monolit
+cenderung merespons lebih cepat, sedangkan layanan mikro lebih unggul ketika beban dan kompleksitas
+permintaan meningkat~\cite{ubur2023reviewing}.
 
 \textbf{\textit{Modular monolith}} adalah monolit yang dibagi menjadi modul-modul dengan batas yang jelas,
-tetapi tetap dijalankan sebagai satu aplikasi~\cite{fowler2015monolithfirst}. Penelitian ini memakai
+tetapi tetap dijalankan sebagai satu aplikasi~\cite{faustino2022stepwise}. Penelitian ini memakai
 gabungan keduanya: modul autentikasi, \textit{tryout}, dan \textit{user} berada di \textit{modular monolith},
 sedangkan perhitungan IRT yang berat dijadikan layanan mikro agar tidak mengganggu fitur utama.
 
 \section{Go dan Python FastAPI}
 
 \textbf{Go} adalah bahasa pemrograman yang mendukung konkurensi lewat \textit{goroutine}, yaitu fungsi ringan
-yang dapat berjalan bersamaan dalam jumlah besar~\cite{donovan2015}. Hal ini cocok untuk melayani banyak
-permintaan sekaligus.
+yang dapat berjalan bersamaan dalam jumlah besar. Hal ini cocok untuk melayani banyak
+permintaan sekaligus. Pada pengujian awal (\textit{pilot}) layanan HTTP di Raspberry Pi 5,
+Oliveira~\cite{oliveira2026throughput} mendapati Go termasuk kelompok dengan \textit{throughput} tertinggi
+(2.125--2.461 permintaan per detik), sedangkan Python FastAPI mencapai 969 permintaan per detik. Hasil
+tersebut masih awal dan diperoleh pada satu perangkat sehingga belum dapat digeneralisasi.
 
 \textbf{Python} memiliki pustaka ilmiah seperti NumPy dan SciPy yang sesuai untuk perhitungan IRT. Namun,
 eksekusi \textit{thread} Python dibatasi oleh \textit{Global Interpreter Lock} (GIL)~\cite{pythondocs}.
@@ -122,18 +164,19 @@ eksekusi \textit{thread} Python dibatasi oleh \textit{Global Interpreter Lock} (
 \section{Antrean Pesan dan Redis}
 
 Antrean pesan (\textit{message queue}) menampung pekerjaan yang masuk lalu memprosesnya satu per satu oleh
-\textit{worker}, sehingga server tidak kewalahan saat terjadi lonjakan~\cite{hohpe2003}. Penerima pekerjaan
+\textit{worker}, sehingga server tidak kewalahan saat terjadi lonjakan. Penerima pekerjaan
 disebut \textit{consumer}. Redis dapat dipakai sebagai antrean, misalnya lewat fitur \textit{Streams} yang
-mendukung \textit{consumer group}~\cite{redisstreams}.
+mendukung \textit{consumer group}~\cite{redisstreams}. Di antara beberapa \textit{message queue} yang
+diuji, Redis memiliki latensi terendah~\cite{maharjan2023benchmarking}.
 
-Pesan pada antrean dapat terkirim lebih dari sekali bila terjadi kegagalan~\cite{kleppmann2017}. Karena itu
+Pesan pada antrean dapat terkirim lebih dari sekali bila terjadi kegagalan. Karena itu
 pemrosesan dibuat \textbf{idempoten}, artinya memproses pesan yang sama berulang kali menghasilkan data akhir
 yang sama (misalnya dengan mencegah satu peserta menyimpan jawaban dua kali untuk ujian yang sama).
 
 \section{\textit{Race Condition} dan \textit{Database Batching}}
 
 \textit{Race condition} adalah kesalahan yang muncul ketika beberapa proses mengakses data yang sama secara
-bersamaan sehingga hasilnya bergantung pada urutan eksekusi~\cite{kleppmann2017}. Contohnya, dua permintaan
+bersamaan sehingga hasilnya bergantung pada urutan eksekusi. Contohnya, dua permintaan
 \textit{submit} dari peserta yang sama diproses bersamaan. Pencegahannya adalah memakai transaksi basis data,
 \textit{unique constraint}, dan pemrosesan idempoten.
 
@@ -144,13 +187,14 @@ data berkurang.
 \section{Autentikasi}
 
 Autentikasi adalah proses memastikan identitas pengguna. \textit{JSON Web Token} (JWT) adalah token yang
-diberikan setelah \textit{login} dan memuat identitas pengguna~\cite{rfc7519}. Server cukup memeriksa token
+diberikan setelah \textit{login} dan memuat identitas pengguna. Server cukup memeriksa token
 tanpa mencari sesi di basis data pada setiap permintaan. Pada sistem multi-\textit{tenant}, token juga dapat
 memuat identitas \textit{tenant}.
 
 \section{Pengujian Performa}
 
-Pengujian performa mengukur kemampuan sistem pada beban tertentu~\cite{jain1991}. Jenis pengujian yang
+Pengujian performa mengukur kemampuan sistem pada beban tertentu, seperti yang dilakukan pada
+penelitian terdahulu~\cite{dirgantara2024docker,marieska2025performance}. Jenis pengujian yang
 digunakan:
 \begin{itemize}
 	\item \textit{Load testing}: beban sesuai perkiraan penggunaan nyata.
@@ -162,7 +206,7 @@ Metrik yang diukur:
 \begin{itemize}
 	\item \textbf{\textit{Throughput}}: jumlah permintaan berhasil per detik, $T = N_{\text{sukses}} / t$.
 	\item \textbf{Latensi}: waktu respons, dilihat dari rata-rata dan percentil p95/p99. Percentil dipakai
-	      karena sebagian kecil respons yang lambat dapat sangat memengaruhi pengguna~\cite{dean2013tail}.
+	      karena sebagian kecil respons yang lambat dapat sangat memengaruhi pengguna.
 	\item \textbf{Tingkat galat}: persentase permintaan yang gagal.
 	\item \textbf{Penggunaan CPU dan RAM} pada setiap komponen sistem.
 \end{itemize}
