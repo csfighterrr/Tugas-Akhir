@@ -39,8 +39,16 @@ pada lingkungan simulasi. Linhuber dkk.~\cite{linhuber2023constructive} mengemba
 dipakai pada lebih dari 50 ujian, termasuk studi kasus dengan 1.700 mahasiswa. Kedua sistem tersebut tidak
 menerapkan penilaian berbasis IRT.
 
-Dari uraian tersebut, belum ditemukan penelitian yang menggabungkan arsitektur \textit{modular monolith},
-layanan mikro IRT, \textit{pipeline} antrean, dan pengujian beban pada platform ujian multi-\textit{tenant}.
+Terkait integritas ujian, Noorbehbahani dkk.~\cite{noorbehbahani2022cheating} meninjau 58 publikasi mengenai
+kecurangan pada ujian daring dari tahun 2010 hingga 2021, termasuk jenis-jenis kecurangan serta cara deteksi dan
+pencegahannya. Muratuly dkk.~\cite{muratuly2022proctor} memetakan pola pelanggaran yang terjadi selama ujian jarak
+jauh untuk membantu pengawas mendeteksi kecurangan. Kedua penelitian tersebut berfokus pada sisi pengawasan dan
+belum mengaitkan kecurangan dengan dampaknya terhadap estimasi parameter butir soal pada penilaian berbasis IRT,
+maupun dengan kebutuhan sistem untuk mencatat indikasi kecurangan di tengah lonjakan pengiriman jawaban.
+
+Dari uraian tersebut, belum ditemukan penelitian yang secara bersamaan menangani puncak pengiriman jawaban melalui
+\textit{pipeline} antrean, memisahkan beban komputasi IRT dari layanan utama demi menjaga kestabilan sistem, dan
+menerapkan deteksi kecurangan pada platform ujian daring multi-\textit{tenant}.
 Ringkasan penelitian terdahulu disajikan pada Tabel~\ref{tab:penelitian-terdahulu}.
 
 \begin{table}[htbp]
@@ -80,8 +88,16 @@ Ringkasan penelitian terdahulu disajikan pada Tabel~\ref{tab:penelitian-terdahul
 		Mode ujian Artemis dengan anti-kecurangan; dipakai pada lebih dari 50 ujian.                                     &
 		Tidak memakai penilaian IRT dan tidak mengukur batas performa.                                                                                                               \\
 		\addlinespace
+		Noorbehbahani dkk.~\cite{noorbehbahani2022cheating}                                                              &
+		Tinjauan sistematis 58 publikasi tentang jenis, deteksi, dan pencegahan kecurangan ujian daring.                 &
+		Tidak membahas dampak kecurangan terhadap penilaian IRT.                                                                                                                     \\
+		\addlinespace
+		Muratuly dkk.~\cite{muratuly2022proctor}                                                                         &
+		Memetakan pola pelanggaran selama ujian jarak jauh untuk membantu pengawas.                                      &
+		Berfokus pada pengawas, bukan deteksi otomatis pada sistem berskala besar.                                                                                                   \\
+		\addlinespace
 		\textbf{Penelitian ini}                                                                                          &
-		\textit{Modular monolith} (Go) dan layanan IRT (Python), antrean Redis, serta uji beban lebih dari 1000 peserta. &
+		\textit{Pipeline} antrean untuk puncak pengiriman jawaban, pemisahan layanan IRT, dan deteksi kecurangan, diuji dengan lebih dari 1000 peserta. &
 		---                                                                                                                                                                          \\
 		\bottomrule
 	\end{tabularx}
@@ -91,14 +107,14 @@ Ringkasan penelitian terdahulu disajikan pada Tabel~\ref{tab:penelitian-terdahul
 
 CBT adalah ujian yang soal, pengerjaan, dan penilaiannya dilakukan memakai komputer~\cite{linhuber2023constructive}.
 Keuntungannya antara lain penilaian otomatis, soal yang dapat diacak, dan hasil yang cepat diperoleh.
-Pada ujian serentak seperti TKA, banyak peserta menekan tombol \textit{submit} hampir bersamaan di akhir
-waktu ujian. Akibatnya server menerima lonjakan permintaan dalam waktu singkat (\textit{burst traffic}),
-yang dapat menurunkan performa sistem CBT bila tidak ditangani~\cite{anang2022improvement}.
 
-Integritas ujian juga menjadi tantangan pada CBT. Noorbehbahani dkk.~\cite{noorbehbahani2022cheating} meninjau
-58 publikasi mengenai kecurangan pada ujian daring beserta cara deteksi dan pencegahannya, sedangkan
-Muratuly dkk.~\cite{muratuly2022proctor} memetakan pola pelanggaran selama ujian jarak jauh untuk membantu
-pengawas ujian.
+Pola beban pada CBT serentak seperti TKA tidak tersebar merata. Karena seluruh peserta mengikuti jadwal yang sama,
+permintaan menumpuk pada momen tertentu: saat sesi dimulai, menjelang batas waktu, dan saat waktu habis ketika
+jawaban seluruh peserta dikirim otomatis (\textit{auto-submit}). Akibatnya server menerima lonjakan permintaan
+dalam waktu singkat (\textit{burst traffic}), sementara di luar momen tersebut bebannya rendah. Kondisi ini dapat
+menurunkan performa sistem CBT bila tidak ditangani~\cite{anang2022improvement}. Menambah kapasitas server agar
+mampu melayani puncak secara langsung tidaklah efisien karena kapasitas tersebut menganggur di luar puncak; pendekatan
+yang lebih tepat adalah meratakan beban, misalnya dengan antrean pesan (Subbab~\ref{sec:antrean}).
 
 \section{\textit{Item Response Theory} (IRT)}
 
@@ -114,9 +130,33 @@ Penghitungan IRT terdiri dari dua tahap: (1) kalibrasi parameter soal dari data 
 (2) estimasi kemampuan $\theta$ setiap peserta. Keduanya memerlukan perhitungan iteratif dan
 semakin berat seiring bertambahnya jumlah peserta dan soal. Beratnya komputasi ini mendorong penelitian
 seperti Keurulainen dkk.~\cite{keurulainen2023amortised}, yang memakai \textit{amortised inference} agar
-pemilihan soal dan estimasi pada IRT dapat berjalan mendekati waktu nyata. Oleh karena itu, perhitungan IRT dipisahkan
-menjadi layanan tersendiri pada penelitian ini. Sesuai batasan masalah, yang diukur hanyalah performa
-komputasinya, bukan ketepatan psikometriknya.
+pemilihan soal dan estimasi pada IRT dapat berjalan mendekati waktu nyata. Apabila perhitungan ini dijalankan
+bersamaan dengan penerimaan jawaban pada saat puncak, beban komputasinya dapat membuat sistem tidak stabil. Oleh
+karena itu, perhitungan IRT dipisahkan menjadi layanan tersendiri pada penelitian ini. Sesuai batasan masalah,
+yang diukur hanyalah performa komputasinya, bukan ketepatan psikometriknya.
+
+Karena parameter $a_i$, $b_i$, dan $c_i$ dikalibrasi dari jawaban seluruh peserta, kualitas data jawaban
+memengaruhi skor semua peserta. Jawaban yang hilang akibat kegagalan sistem maupun jawaban hasil kecurangan
+dapat menggeser parameter soal, sehingga skor peserta yang mengerjakan dengan jujur pun ikut terpengaruh.
+
+\section{Kecurangan pada Ujian Daring}
+
+Ujian daring rentan terhadap kecurangan karena peserta tidak diawasi secara langsung. Noorbehbahani
+dkk.~\cite{noorbehbahani2022cheating} mengelompokkan kecurangan pada ujian daring beserta cara deteksi dan
+pencegahannya, sedangkan Muratuly dkk.~\cite{muratuly2022proctor} memetakan pola pelanggaran selama ujian
+jarak jauh untuk membantu pengawas. Bentuk kecurangan yang umum antara lain berpindah jendela atau tab peramban
+untuk mencari jawaban, menyalin dan menempel teks, bekerja sama dengan peserta lain, dan meminta bantuan pihak
+ketiga.
+
+Pada platform berbasis peramban, sebagian indikasi kecurangan dapat dideteksi dari sisi perangkat lunak,
+misalnya dengan mencatat peristiwa (\textit{event}) peramban seperti hilangnya fokus jendela, perpindahan tab,
+dan aksi salin-tempel, serta dengan menganalisis pola waktu menjawab yang tidak wajar. Catatan indikasi tersebut
+tidak langsung menyatakan peserta curang, tetapi menjadi bahan pertimbangan bagi penyelenggara, misalnya untuk
+mengecualikan jawaban yang mencurigakan dari kalibrasi parameter IRT. Karena peristiwa ini dikirim oleh seluruh
+peserta selama ujian berlangsung, pencatatannya juga menambah beban sistem dan perlu ditangani bersama dengan
+alur pengiriman jawaban.
+
+% TODO: Verifikasi metode deteksi di atas terhadap isi noorbehbahani2022cheating dan muratuly2022proctor.
 
 \section{\textit{Software as a Service} dan \textit{Multi-Tenancy}}
 
@@ -162,9 +202,13 @@ eksekusi \textit{thread} Python dibatasi oleh \textit{Global Interpreter Lock} (
 \textbf{FastAPI} adalah \textit{framework} web Python yang mendukung pemrosesan asinkron~\cite{fastapi}.
 
 \section{Antrean Pesan dan Redis}
+\label{sec:antrean}
 
 Antrean pesan (\textit{message queue}) menampung pekerjaan yang masuk lalu memprosesnya satu per satu oleh
-\textit{worker}, sehingga server tidak kewalahan saat terjadi lonjakan. Penerima pekerjaan
+\textit{worker}, sehingga server tidak kewalahan saat terjadi lonjakan. Dengan antrean, server cukup menerima
+dan menyimpan jawaban ke antrean lalu segera merespons peserta, sedangkan pemrosesan yang lebih berat seperti
+penyimpanan ke basis data dan penilaian IRT dikerjakan \textit{worker} dengan kecepatan yang stabil. Dengan
+demikian, puncak pengiriman jawaban diratakan menjadi beban yang lebih seragam. Penerima pekerjaan
 disebut \textit{consumer}. Redis dapat dipakai sebagai antrean, misalnya lewat fitur \textit{Streams} yang
 mendukung \textit{consumer group}~\cite{redisstreams}. Di antara beberapa \textit{message queue} yang
 diuji, Redis memiliki latensi terendah~\cite{maharjan2023benchmarking}.
@@ -217,17 +261,28 @@ Metrik yang diukur:
 \section{Kerangka Pemikiran}
 %==============================================================
 
-Alur pemikiran penelitian ini adalah sebagai berikut. Pertama, ujian serentak menimbulkan lonjakan
-permintaan dan beban perhitungan IRT. Kedua, masalah tersebut ditangani dengan memisahkan perhitungan IRT
-dari aplikasi utama (\textit{modular monolith} Go dan layanan Python) serta memakai antrean Redis dan
-\textit{batching} untuk menyimpan data. Ketiga, rancangan diuji dengan simulasi lebih dari 1000 peserta untuk
-mengetahui \textit{throughput}, latensi, dan penggunaan CPU/RAM.
+Alur pemikiran penelitian ini mengikuti tiga rumusan masalah pada Bab I:
+\begin{enumerate}
+	\item \textbf{Puncak pengiriman jawaban.} Jadwal ujian yang serentak membuat pengiriman jawaban menumpuk pada
+	      momen tertentu. Masalah ini ditangani dengan arsitektur \textit{backend} yang menerima jawaban melalui
+	      antrean pesan sehingga lonjakan diratakan, dibantu \textit{batching} saat menyimpan ke basis data.
+	\item \textbf{Ketidakstabilan sistem.} Beban komputasi IRT yang berat pada saat puncak dapat mengganggu layanan
+	      utama. Masalah ini ditangani dengan memisahkan perhitungan IRT menjadi layanan tersendiri yang mengambil
+	      pekerjaan dari antrean, sehingga layanan penerimaan jawaban tetap stabil.
+	\item \textbf{Kecurangan peserta.} Kecurangan merusak skor pelaku dan parameter soal IRT. Masalah ini ditangani
+	      dengan mencatat indikasi kecurangan dari peristiwa peramban selama ujian, yang dapat dipakai penyelenggara
+	      untuk menyaring jawaban sebelum kalibrasi IRT.
+\end{enumerate}
+Rancangan tersebut kemudian diuji dengan simulasi lebih dari 1000 peserta untuk mengetahui \textit{throughput},
+latensi, tingkat galat, dan penggunaan CPU/RAM pada saat puncak pengiriman jawaban.
 
 %==============================================================
 \section{Posisi Penelitian}
 %==============================================================
 
-Penelitian terdahulu umumnya membandingkan monolithic dan layanan mikro secara umum atau membahas SaaS
-multi-\textit{tenant} tanpa pengujian beban ujian serentak. Penelitian ini melengkapinya dengan studi kasus
-platform ujian Anycademy: merancang arsitektur gabungan \textit{modular monolith} dan layanan mikro IRT,
-membangun \textit{pipeline} penyerahan ujian berantre, dan mengukur batas performanya.
+Penelitian terdahulu umumnya membandingkan arsitektur monolit dan layanan mikro secara umum, membahas SaaS
+multi-\textit{tenant} tanpa pengujian beban ujian serentak, atau membahas kecurangan ujian daring dari sisi
+pengawasan tanpa mengaitkannya dengan penilaian IRT. Penelitian ini melengkapinya dengan studi kasus platform
+ujian Anycademy: merancang arsitektur \textit{backend} untuk beban pengiriman yang terkonsentrasi pada momen tertentu,
+membangun \textit{pipeline} pengiriman jawaban berantre dengan layanan IRT terpisah untuk menjaga kestabilan sistem,
+dan menerapkan deteksi kecurangan untuk menjaga keakuratan skor.

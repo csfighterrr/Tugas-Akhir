@@ -7,29 +7,49 @@
 % Rujuk pada penelitian terdahulu dan data sekunder jika ada.
 
 Indonesia memiliki lebih dari 316 ribu sekolah yang terkoneksi internet \cite{indonesiabaikRibuSekolah}.
-Dari seluruh sekolah tersebut, seluruhnya diwajibkan untuk mengikuti Tes Kemampuan Akademik (TKA) yang berskala nasional 
-dan dilakukan menggunakan sarana komputer atau \emph{Computer-Based Testing} (CBT). Hal ini menimbulkan kebutuhan akan 
-kegiatan persiapan ujian TKA bagi tiap sekolah. Kegiatan persiapan ujian TKA harus mensimulasikan kondisi 
-ujian TKA yang sesungguhnya, hal ini termasuk akan penggunaan software ujian daring yang mirip.
+Dari seluruh sekolah tersebut, seluruhnya diwajibkan untuk mengikuti Tes Kemampuan Akademik (TKA) yang berskala nasional
+dan dilakukan menggunakan sarana komputer atau \emph{Computer-Based Testing} (CBT). Hal ini menimbulkan kebutuhan akan
+kegiatan persiapan ujian TKA bagi tiap sekolah. Kegiatan persiapan ujian TKA harus mensimulasikan kondisi
+ujian TKA yang sesungguhnya, termasuk penggunaan perangkat lunak ujian daring yang serupa serta metode penilaian
+berbasis \emph{Item Response Theory} (IRT).
 
-Platform persiapan ujian daring (Computer-Based Testing/CBT) saat ini menghadapi sejumlah tantangan utama untuk digunakan 
-sebagai software persiapan atau simulasi bagi institusi. Dua tantangan utama tersebut yaitu ketersediaan algoritma 
-penilaian IRT pada software dan kapasitas software untuk menampung dan mengelola data \emph{concurrent} submision 
-dalam jumlah besar atau lebih dari 1000 request per detik. Jumlah data sangat penting bagi institusi karena keakuratan 
-parameter IRT sangat bergantung pada jumlah data yang tersedia. Hal ini disebabkan oleh adanya potensi penyimpangan 
-statistik dari jumlah data yang tersedia akan mempengaruhi keakuratan parameter IRT sehingga menyebabkan
-penurunan akurasi skor.
+Berbeda dengan aplikasi web pada umumnya yang menerima permintaan secara relatif merata sepanjang waktu, ujian daring
+memiliki pola beban yang sangat tidak seragam. Seluruh peserta memulai dan mengakhiri ujian pada jadwal yang sama,
+sehingga pengiriman jawaban menumpuk pada momen-momen tertentu, seperti pada awal sesi, menjelang batas waktu,
+dan saat waktu ujian habis ketika sistem mengirimkan jawaban seluruh peserta secara otomatis (\emph{auto-submit}).
+Pada momen tersebut, sistem dapat menerima lebih dari 1000 permintaan per detik dalam rentang waktu yang singkat,
+sementara di luar momen tersebut beban sistem relatif rendah. Sistem CBT yang tidak dirancang untuk menghadapi
+pengguna konkuren dalam jumlah besar terbukti mengalami penurunan kinerja yang signifikan pada kondisi seperti ini
+\cite{anang2022improvement}.
+
+Lonjakan pengiriman jawaban tersebut semakin berat karena penilaian berbasis IRT merupakan proses komputasi yang mahal.
+Estimasi parameter butir soal dan kemampuan peserta dilakukan secara iteratif terhadap matriks respons seluruh peserta
+\cite{keurulainen2023amortised,yagci2023cat}. Apabila proses ini dijalankan secara sinkron pada jalur permintaan yang
+sama dengan penerimaan jawaban, puncak pengiriman akan menyebabkan latensi meningkat, permintaan mengalami
+\emph{timeout}, hingga sistem mengalami \emph{downtime} yang berisiko menghilangkan jawaban peserta. Di sisi lain,
+jawaban yang hilang tidak dapat diabaikan begitu saja karena keakuratan parameter IRT sangat bergantung pada kelengkapan
+data respons; data yang tidak lengkap berpotensi menimbulkan penyimpangan statistik yang menurunkan akurasi skor.
+Penelitian terdahulu menunjukkan bahwa pemilihan pola arsitektur serta mekanisme antrean pesan berpengaruh besar
+terhadap kinerja sistem dalam menangani transaksi bervolume tinggi \cite{marieska2025performance,maharjan2023benchmarking}.
+
+Selain permasalahan teknis tersebut, ujian daring juga rentan terhadap kecurangan peserta, seperti berpindah jendela
+atau tab peramban untuk mencari jawaban, bekerja sama dengan peserta lain, maupun menggunakan bantuan pihak ketiga
+\cite{noorbehbahani2022cheating,muratuly2022proctor}. Pada sistem penilaian IRT, dampak kecurangan tidak hanya terbatas
+pada skor peserta yang curang. Karena parameter tingkat kesulitan dan daya beda butir soal diestimasi dari respons
+seluruh peserta, respons hasil kecurangan dapat mendistorsi parameter butir tersebut sehingga turut memengaruhi
+keakuratan skor peserta lain yang mengerjakan ujian secara jujur.
 
 Di sisi lain, tidak semua institusi pendidikan, sekolah, maupun bimbingan belajar memiliki kapabilitas finansial dan
 keahlian rekayasa piranti lunak untuk memelihara infrastruktur mandiri demi satu sistem ujian yang pelaksanaannya
 bersifat temporal. Kebutuhan akan solusi \textit{hosted} ini mendasari perlunya sebuah perangkat lunak berbiaya rendah,
 mudah diakses, dan dapat diandalkan untuk mengelola ujian daring berskala besar.
 
-Penelitian ini menjadikan platform ujian "Anycademy" sebagai studi kasus teknis \emph{software as a service} multi-tenancy.
-Arsitektur \textit{backend} akan dirancang menjadi berbasis microservices dengan modul-modul terpisah meliputi 
-autentikasi, manajemen dan pemrosesan data tryout, skoring IRT, manajemen \emph{user}, queue, cache, dan database batching.
-Fokus penelitian ini adalah pada modul autentikasi, penilaian berbasis IRT, dan pengelolaan data ujian secara berskala besar
-dengan simulasi diatas 1000 peserta secara simultan. 
+Penelitian ini menjadikan platform ujian ``Anycademy'' sebagai studi kasus teknis \emph{software as a service} (SaaS)
+\emph{multi-tenant}. Arsitektur \textit{backend} dirancang dengan modul-modul terpisah meliputi autentikasi, manajemen
+dan pemrosesan data \emph{tryout}, skoring IRT, manajemen \emph{user}, antrean (\emph{queue}), \emph{cache}, dan
+\emph{database batching}. Fokus penelitian ini adalah penanganan puncak pengiriman jawaban melalui mekanisme antrean,
+pemisahan beban komputasi IRT dari layanan utama demi menjaga kestabilan sistem, serta pencatatan indikasi kecurangan
+peserta selama ujian berlangsung, yang diuji melalui simulasi di atas 1000 peserta secara simultan.
 
 \section{Rumusan Masalah}
 
@@ -39,9 +59,9 @@ dengan simulasi diatas 1000 peserta secara simultan.
 Berdasarkan latar belakang di atas, rumusan masalah dalam penelitian ini adalah:
 
 \begin{enumerate}
-	\item Bagaimana merancang arsitektur backend platform ujian daring berbasis SaaS yang memisahkan beban proses bisnis umum secara \textit{modular monolith} dengan pemrosesan matematik IRT ke agen layanan mikro (\textit{microservice}) demi menjaga kestabilan platform?
-  \item Bagaimana mengembangkan alur pipa (\textit{pipeline}) pendaftaran nilai berantre dengan bantuan \textit{message broker} guna mengelola penyerahan ujian secara konkuren, guna mencegah \textit{race condition} maupun \textit{downtime}?
-	\item Bagaimana performa arsitektur yang dikembangkan saat diukur dan divalidasi terhadap skenario \textit{burst traffic} masif dan simulasi pelanggaran anti-kecurangan berdasarkan metrik \textit{throughput}, latensi, dan utilisasi komputasi?
+	\item Distribusi pengiriman jawaban ujian yang tidak seragam dimana terdapat puncak pengiriman jawaban ujian secara bersamaan dari peserta ujian.
+	\item Ketidakstabilan sistem akibat adanya beban komputasi berat pada puncak pengiriman jawaban ujian secara bersamaan dari peserta ujian.
+	\item Kecurangan peserta ujian yang dapat mempengaruhi keakuratan skor ujian.
 \end{enumerate}
 
 \section{Batasan Masalah}
@@ -52,18 +72,19 @@ Berdasarkan latar belakang di atas, rumusan masalah dalam penelitian ini adalah:
 Agar penelitian ini tetap fokus dan terukur di lingkup Ilmu Komputer, batasan masalah yang ditetapkan adalah:
 
 \begin{enumerate}
-	\item \textbf{Fokus Arsitektur Backend:} Penelitian difokuskan pada perancangan arsitektur backend platform Anycademy, yang spesifik mencakup sistem \textit{modular monolith} dengan Go, orkestrasi perpesanan dengan Redis, serta integrasi layanan mikro komputasi berat IRT dengan Python FastAPI.
-	\item \textbf{Lingkup Eksklusi Psikometrik:} Analisis terhadap sistem IRT dalam sistem ini murni diukur dari performa teknologi komputasionalnya, seperti Big-O ekseskusi, latensi dan efisiensi memori, tanpa mengukur validitas dan ketepatan perhitungan psikometrik secara keilmuan pendidikan.
-	\item \textbf{Implementasi Multi-Tenancy:} Metode \textit{multi-tenancy} dibatasi pada implementasi isolasi data secara logis (\textit{Logical Separation/Row-level atau Schema-level}) pada \textit{database} (PostgreSQL), dan tidak mencakup penerapan pemisahan secara fisik (contohnya pembagian klaster basis data bagi masing-masing institusi).
-	\item \textbf{Skala Pengujian Beban:} Skenario pengujian skalabilitas (seperti \textit{Load Testing} dan \textit{Stress Testing}) akan mengutilisasi konfigurasi spesifik untuk skenario pengumpulan ujian (*exam submission*) simulasi serentak.
+	\item \textbf{Fokus Arsitektur Backend:} Penelitian difokuskan pada perancangan arsitektur backend platform Anycademy.
+	\item \textbf{Lingkup Eksklusi Psikometrik:} Analisis terhadap sistem IRT dalam sistem ini murni diukur dari performa teknologi komputasionalnya.
+	\item \textbf{Implementasi Multi-Tenancy:} Metode \textit{multi-tenancy} dibatasi pada implementasi isolasi data secara logis.
+	\item \textbf{Skala Pengujian Beban:} Skenario pengujian skalabilitas (seperti \textit{Load Testing} dan \textit{Stress Testing}).
 \end{enumerate}
 
 \section{Tujuan Penelitian}
 Tujuan dari penelitian ini adalah:
 \begin{enumerate}
-	\item Mendesain pola arsitektur backend sistem SaaS yang memisahkan antara beban proses bisnis umum secara \textit{modular monolith} dengan pemrosesan matematik IRT ke agen layanan mikro (*microservice*) demi menjaga kestabilan platform.
-	\item Mengembangkan alur pipa (*pipeline*) pendaftaran nilai berantre dengan bantuan \textit{message broker} guna mengelola penyerahan ujian secara konkuren, guna mencegah \textit{race condition} maupun \textit{downtime}.
-	\item Mengetahui batas puncak performa server (*hardware limit*) beserta skalabilitas piranti lunaknya lewat analisis statistik kuantitatif terhadap \textit{throughput} (T/s), waktu respons (\textit{response latency}), dan penggunaan CPU/RAM selama simulasi ujian intensif divalidasi.
+	\item Mendesain pola arsitektur backend sistem SaaS untuk menangani ujian daring dengan beban pengiriman yang terkonsentrasi tinggi pada momen tertentu.
+	\item Mengembangkan alur pipa (*pipeline*) pendaftaran nilai berantre dengan bantuan \textit{message broker} guna menjaga kestabilan sistem pada saat terjadi lonjakan
+	      pengiriman jawaban ujian secara bersamaan dari peserta ujian.
+	\item Menerapkan sistem deteksi kecurangan peserta ujian daring yang dapat mempengaruhi keakuratan skor ujian.
 \end{enumerate}
 
 \section{Manfaat Penelitian}
@@ -72,18 +93,24 @@ Hasil dari penelitian ini diharapkan dapat memberikan kontribusi sebagai berikut
 
 \begin{enumerate}
 	\item \textbf{Manfaat Teoritis:} Penelitian ini berkontribusi pada literatur rekayasa perangkat lunak dengan menyajikan
-  studi kasus konkret mengenai pola arsitektur hibrida (\textit{polyglot architecture}) untuk domain ed-tech yang 
-  menuntut komputasi intensif sekaligus ketahanan terhadap lonjakan trafik konkuren. Secara khusus, penelitian ini 
-  memperkaya pemahaman tentang bagaimana pemisahan tanggung jawab antara proses bisnis umum (\textit{modular monolith}) 
-  dan komputasi numerik berat (\textit{microservice}) dapat dirumuskan sebagai pola desain yang dapat direplikasi pada 
-  sistem serupa.
+	      studi kasus konkret mengenai pola arsitektur \textit{backend} SaaS untuk sistem dengan beban yang terkonsentrasi
+	      tinggi pada momen tertentu, seperti ujian daring. Secara khusus, penelitian ini memperkaya pemahaman tentang
+	      bagaimana mekanisme antrean berbasis \textit{message broker} dapat meredam lonjakan pengiriman jawaban secara
+	      bersamaan dan menjaga kestabilan sistem, serta bagaimana deteksi kecurangan dapat diintegrasikan ke dalam alur
+	      penilaian untuk menjaga keakuratan skor berbasis IRT.
 
-	\item \textbf{Manfaat Praktis (Industri Perangkat Lunak \& Pengembang EdTech):} Penelitian ini diharapkan dapat menjadi 
-  rujukan teknis dan cetak biru (\textit{blueprint}) arsitektur bagi pengembang maupun tim rekayasa yang merancang sistem 
-  ujian daring berskala besar, khususnya dalam mengombinasikan keunggulan konkurensi bahasa Go untuk lapisan layanan 
-  inti dengan kekuatan ekosistem numerik/ilmiah Python untuk beban komputasi psikometrik. Dengan demikian, hasil penelitian 
-  dapat mempercepat proses pengambilan keputusan arsitektural pada proyek-proyek ed-tech serupa, tanpa perlu melalui proses 
-  trial-and-error dari nol.
+	\item \textbf{Manfaat Praktis bagi Pengembang Perangkat Lunak:} Penelitian ini diharapkan dapat menjadi rujukan teknis
+	      dan cetak biru (\textit{blueprint}) arsitektur bagi pengembang maupun tim rekayasa yang merancang sistem ujian
+	      daring berskala besar, khususnya dalam merancang alur pengiriman jawaban berantre yang tahan terhadap lonjakan
+	      permintaan konkuren serta menerapkan mekanisme deteksi kecurangan peserta. Dengan demikian, hasil penelitian dapat
+	      mempercepat proses pengambilan keputusan arsitektural pada proyek ujian daring serupa tanpa perlu melalui proses
+	      \textit{trial-and-error} dari nol.
+
+	\item \textbf{Manfaat Praktis bagi Institusi Pendidikan:} Penelitian ini diharapkan menghasilkan platform ujian daring
+	      yang tetap stabil ketika diakses oleh banyak peserta secara bersamaan, sehingga sekolah dan lembaga bimbingan belajar
+	      dapat menyelenggarakan simulasi ujian berskala besar tanpa risiko kehilangan jawaban peserta. Selain itu, adanya
+	      deteksi kecurangan membantu institusi memperoleh skor yang lebih akurat dan dapat dipercaya sebagai bahan evaluasi
+	      kesiapan peserta dalam menghadapi ujian yang sesungguhnya.
 
 \end{enumerate}
 
